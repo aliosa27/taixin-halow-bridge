@@ -205,10 +205,12 @@
 
   const savedRole = computed(() => formDataStore.dataStore.wifiBasic?.role_src);
 
-  // Whether the pin picks the side: as at this boot, or after saving a changed role setting.
+  // Whether the pin picks the AP/STA side after the next boot. Worked out from the setting and the
+  // pin rather than taken from this boot (fixWiFiMode): in Repeater the firmware ignores the pin, so
+  // fixWiFiMode is 0 there, but leaving Repeater for AP or STA hands the side back to the pin.
   const pinDecides = computed(() => {
     const src = settingReactive.value.role_src;
-    if (!hasRolePin.value || src === savedRole.value) return dashboardStore.deviceConfig.fixWiFiMode;
+    if (!hasRolePin.value) return dashboardStore.deviceConfig.fixWiFiMode;
     return src === ROLE_SRC.PIN || (src === ROLE_SRC.AUTO && settingReactive.value.role_pin !== '2');
   });
 
@@ -228,7 +230,7 @@
     const side = hasRolePin.value ? pinSide.value : formDataStore.dataStore.wifiBasic?.wifi_mode;
     return modeDefs.filter((d) => {
       if (d.wnb === '1' && !cfg.wnbEn) return false;
-      if (d.mode === WIFI_MODE.APSTA) return !cfg.noAPSTAmode && !pinDecides.value;
+      if (d.mode === WIFI_MODE.APSTA) return !cfg.noAPSTAmode;   // the firmware ignores the role pin in Repeater
       if (pinDecides.value) return d.mode === side;   // role pin decides the side
       return true;
     });
@@ -467,7 +469,7 @@
       "help_sta": "802.11ah client. Joins the access point below and bridges this device's Ethernet port onto that network. Works with Taixin access points on 2.x firmware.",
       "help_wnbsta": "Client using Taixin's WNB bridge protocol. Connects to a bridge in WNB Access Point mode, including devices on legacy 1.6x firmware, and can roam between WNB access points.",
       "help_apsta": "Joins an upstream access point and re-broadcasts it as a second access point to extend range.",
-      "pinNote": "The access point / station side is set by the role pin (PA_8) at power-up, so only the protocol type can be changed here.",
+      "pinNote": "The access point / station side is set by the role pin (PA_8) at power-up. Here you can change the protocol type, or switch to or from Repeater, which ignores the pin.",
       "roleSrc": "Role pin",
       "roleSrcPin": "Use the pin",
       "roleSrcSaved": "Ignore the pin",
