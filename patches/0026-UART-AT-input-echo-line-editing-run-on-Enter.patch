@@ -1,7 +1,7 @@
-From df7ccf9ab710df5a17e47ba0cb3531cfc3bd5911 Mon Sep 17 00:00:00 2001
+From dae61b1cc18f54d8602de2b967eaadabdacb652e Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Sun, 22 Nov 2026 09:38:14 -0800
-Subject: [PATCH 26/28] UART AT input: echo, line editing, run on Enter
+Subject: [PATCH 26/31] UART AT input: echo, line editing, run on Enter
 
 libatcmd's UART front end treats each burst of input ending in a 5-tick gap
 as one command and echoes nothing, so typing in a terminal sent one-letter
@@ -41,10 +41,10 @@ index 90fd383..607d393 100644
  
  The web AT console (and any AT client) waits for `OK`/`ERROR`, which only `atcmd_printf` output carries. `os_printf` output, including `atcmd_err()`, goes to the UART log only. Of the handlers in `sdk/lib/common/atcmd.c`, only `AT+SYSCFG` has been fixed: `syscfg_dump()` (`project/syscfg.c`, called only from that handler) prints with `atcmd_printf`, and the handler ends with `atcmd_ok`. `AT+SCAN` only starts a background scan; `AT+SCAN?` (added) lists the last results as `+SCAN:<bssid>,<MHz>,<signal>,<enc 0|1>,<ssid>` lines, then `OK`. The other 123 handlers are in the closed libs and were not audited. Still open, on the user's request:
 diff --git a/project/atcmd.c b/project/atcmd.c
-index 252ef45..2024b66 100644
+index 65befe6..f3e6a22 100644
 --- a/project/atcmd.c
 +++ b/project/atcmd.c
-@@ -200,14 +200,143 @@ static const struct hgic_atcmd static_atcmds[] = {
+@@ -203,14 +203,143 @@ static const struct hgic_atcmd static_atcmds[] = {
  
  };
  

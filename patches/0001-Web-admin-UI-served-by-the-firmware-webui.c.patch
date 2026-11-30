@@ -1,7 +1,7 @@
-From 6bb7805f5dbec5becc7596c5d5c9659f7bdcdfeb Mon Sep 17 00:00:00 2001
+From f620ee94498360443dcb0ded40ea28270ee3fdc9 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Wed, 18 Nov 2026 08:26:45 -0800
-Subject: [PATCH 01/28] Web admin UI served by the firmware (webui.c)
+Subject: [PATCH 01/31] Web admin UI served by the firmware (webui.c)
 
 Embeds a modified hgic-wnb-web build (project/webui_page.h) and implements
 its protocol on top of sys_cfgs. Web password lives in its own syscfg
@@ -13,17 +13,17 @@ region (webcfg), OTA image limit 0x7C000.
  project/device.c                     |   14 +-
  project/events.c                     |    6 +-
  project/main.c                       |   19 +-
- project/project_config.h             |   57 +-
+ project/project_config.h             |    3 +
  project/sys_config.h                 |    4 +
  project/syscfg.c                     |    3 +
  project/syscfg.h                     |    1 +
- project/txw4002a.cdkproj             |   20 +-
+ project/txw4002a.cdkproj             |   18 +
  project/utilities/gen_webui_page.ps1 |   90 +
  project/webui.c                      | 1870 ++++++++++++++
  project/webui.h                      |   33 +
  project/webui_page.h                 | 3348 ++++++++++++++++++++++++++
  sdk/include/app_version.h            |    2 +-
- 16 files changed, 5510 insertions(+), 39 deletions(-)
+ 16 files changed, 5482 insertions(+), 11 deletions(-)
  create mode 100644 NOTES.md
  create mode 100644 project/utilities/gen_webui_page.ps1
  create mode 100644 project/webui.c
@@ -31,10 +31,10 @@ region (webcfg), OTA image limit 0x7C000.
  create mode 100644 project/webui_page.h
 
 diff --git a/.gitignore b/.gitignore
-index 9b096a1..ee0cf5b 100644
+index 03518e8..45d20af 100644
 --- a/.gitignore
 +++ b/.gitignore
-@@ -29,3 +29,8 @@
+@@ -37,3 +37,8 @@
  .DS_Store
  Thumbs.db
  Desktop.ini
@@ -111,7 +111,7 @@ index 0000000..4e06b22
 +- Comments in vendor files are partly Chinese; leave them as they are.
 +- Check the dev-only `SYS_APP_*` flags (`project_config.h`) before shipping, along with demo credentials: default WiFi passphrase `12345678` and web password `admin`.
 diff --git a/README.md b/README.md
-index fcace29..0c5ba6f 100644
+index 7328d72..b89077a 100644
 --- a/README.md
 +++ b/README.md
 @@ -29,6 +29,22 @@ No firmware build is claimed for this source release until a CDK build is run on
@@ -138,7 +138,7 @@ index fcace29..0c5ba6f 100644
  
  Review and replace demonstration credentials, private keys, certificates, and device-specific settings before shipping a product.
 diff --git a/project/device.c b/project/device.c
-index 6edfc53..618c0d8 100644
+index 7250eb3..83a2d1c 100644
 --- a/project/device.c
 +++ b/project/device.c
 @@ -51,6 +51,7 @@
@@ -206,10 +206,10 @@ index d1de1be..1f50011 100644
                  ieee80211_conf_get_psk(sys_cfgs.wifi_mode, sys_cfgs.psk);
                  sys_cfgs.key_mgmt = ieee80211_conf_get_keymgmt(sys_cfgs.wifi_mode);
 diff --git a/project/main.c b/project/main.c
-index 0b779a6..8e3657c 100644
+index 856ae5a..644f3c3 100644
 --- a/project/main.c
 +++ b/project/main.c
-@@ -38,6 +38,7 @@
+@@ -39,6 +39,7 @@
  #include "lwip/apps/netbiosns.h"
  #include "pairled.h"
  #include "syscfg.h"
@@ -217,7 +217,7 @@ index 0b779a6..8e3657c 100644
  
  #include "atcmd.c"
  
-@@ -76,8 +77,11 @@ __init static void sys_role_key_init(void)
+@@ -77,8 +78,11 @@ __init static void sys_role_key_init(void)
      gpio_set_dir(WNB_ROLEKEY_IO, GPIO_DIR_INPUT);
      gpio_set_mode(WNB_ROLEKEY_IO, GPIO_PULL_DOWN, GPIO_PULL_LEVEL_100K);
      // 中继模式忽略角色按键
@@ -229,7 +229,7 @@ index 0b779a6..8e3657c 100644
      }
  #endif
  }
-@@ -237,19 +241,20 @@ __init static void sys_network_init(void)
+@@ -238,19 +242,20 @@ __init static void sys_network_init(void)
  #endif
  }
  
@@ -255,7 +255,7 @@ index 0b779a6..8e3657c 100644
          if (dhcpd_start("w0", &param)) {
              os_printf("dhcpd start error\r\n");
          }
-@@ -286,6 +291,10 @@ __init static void sys_app_init(void)
+@@ -287,6 +292,10 @@ __init static void sys_app_init(void)
      uhttpd_start(NULL, 80);
  #endif
  
@@ -267,67 +267,19 @@ index 0b779a6..8e3657c 100644
      dns_redirect_init();
      dns_redirect_add(sys_cfgs.devname, "w0");
 diff --git a/project/project_config.h b/project/project_config.h
-index 6312503..7e1aa32 100644
+index f317db1..25be365 100644
 --- a/project/project_config.h
 +++ b/project/project_config.h
-@@ -1,27 +1,30 @@
--#ifndef __SYS_PROJECT_CONFIG_H__
--#define __SYS_PROJECT_CONFIG_H__
--#define SYS_WIFI_MODE       WIFI_MODE_AP
--#define SYS_APP_DHCPD       1
--#define SYS_APP_WNBOTA      1
--#define SYS_APP_NETAT       1
--#define SYS_APP_NETLOG      1
--#define SYS_DHCPD_EN        1
--
--#define WIFI_REPEATER_SUPPORT 0  //=0不支持中继；如果=1支持中继，参数区会发生变化，升级固件要恢复出厂
--
--#define WIFI_PSALIVE_SUPPORT 1   //支持标准协议的psmode2（服务器保活）
--//#define SKB_TRACE
--
--//#define SYS_STA_MAX (31)         //不打开这个宏，最大支持8sta；打开则最大支持31 sta；不能支持更多sta了
--//#define DUAL_ANT_OPT             //使能双天线
--//#define ROLE_KEY_EN  0           //不需要角色IO的时候，打开这个宏
--
--#define SYS_APP_UART_P2P    0       //=1，打开uart透传
--//#define DIS_BOOT_PRINT            //关闭开机打印
--#define UART_P2P_TIMER      HG_TIMER2_DEVID
--#define UART_P2P_DEV        HG_UART1_DEVID
--#define UART_P2P_BAUDRATE   115200  //波特率默认115200，范围9600-400k
--
--
--
--#endif
-+#ifndef __SYS_PROJECT_CONFIG_H__
-+#define __SYS_PROJECT_CONFIG_H__
-+#define SYS_WIFI_MODE       WIFI_MODE_AP
-+#define SYS_APP_DHCPD       1
-+#define SYS_APP_WNBOTA      1
-+#define SYS_APP_NETAT       1
-+#define SYS_APP_NETLOG      1
-+#define SYS_DHCPD_EN        1
+@@ -8,6 +8,9 @@
+ #define SYS_APP_NETAT       1
+ #define SYS_APP_NETLOG      1
+ #define SYS_DHCPD_EN        1
 +#define SYS_APP_WEBUI       1       //=1，打开内置Web管理页面 (http://192.168.123.1)
 +#define WIFI_WNBAP_SUPPORT  1       //=1, WNB (Taixin bridge protocol) AP interface, selectable from the web UI
 +#define WIFI_WNBSTA_SUPPORT 1       //=1, WNB (Taixin bridge protocol) STA interface, selectable from the web UI
-+
-+#define WIFI_REPEATER_SUPPORT 0  //=0不支持中继；如果=1支持中继，参数区会发生变化，升级固件要恢复出厂
-+
-+#define WIFI_PSALIVE_SUPPORT 1   //支持标准协议的psmode2（服务器保活）
-+//#define SKB_TRACE
-+
-+//#define SYS_STA_MAX (31)         //不打开这个宏，最大支持8sta；打开则最大支持31 sta；不能支持更多sta了
-+//#define DUAL_ANT_OPT             //使能双天线
-+//#define ROLE_KEY_EN  0           //不需要角色IO的时候，打开这个宏
-+
-+#define SYS_APP_UART_P2P    0       //=1，打开uart透传
-+//#define DIS_BOOT_PRINT            //关闭开机打印
-+#define UART_P2P_TIMER      HG_TIMER2_DEVID
-+#define UART_P2P_DEV        HG_UART1_DEVID
-+#define UART_P2P_BAUDRATE   115200  //波特率默认115200，范围9600-400k
-+
-+
-+
-+#endif
+ 
+ #define WIFI_REPEATER_SUPPORT 0  //=0不支持中继；如果=1支持中继，参数区会发生变化，升级固件要恢复出厂
+ 
 diff --git a/project/sys_config.h b/project/sys_config.h
 index aa1b62d..011b8c0 100644
 --- a/project/sys_config.h
@@ -370,10 +322,10 @@ index c9c3924..12a1ea3 100644
  
  #endif
 diff --git a/project/txw4002a.cdkproj b/project/txw4002a.cdkproj
-index 7a40da9..3bf75bc 100644
+index a4628ab..504cfdb 100644
 --- a/project/txw4002a.cdkproj
 +++ b/project/txw4002a.cdkproj
-@@ -876,6 +876,15 @@ Board: txw4002a
+@@ -880,6 +880,15 @@ Board: txw4002a
      <File Name="events.c">
        <FileOption/>
      </File>
@@ -389,7 +341,7 @@ index 7a40da9..3bf75bc 100644
    </VirtualDirectory>
    <MonitorProgress>
      <DebugLaunch>50</DebugLaunch>
-@@ -972,6 +981,8 @@ Board: txw4002a
+@@ -976,6 +985,8 @@ Board: txw4002a
          <UseHardFloat>no</UseHardFloat>
          <UseEnhancedLRW>no</UseEnhancedLRW>
          <UseContinueBuild>no</UseContinueBuild>
@@ -398,16 +350,7 @@ index 7a40da9..3bf75bc 100644
          <UseSemiHost>no</UseSemiHost>
        </Target>
        <Output>
-@@ -1032,7 +1043,7 @@ Board: txw4002a
-         <Garbage>yes</Garbage>
-         <Garbage2>yes</Garbage2>
-         <LDFile>$(ProjectPath)\utilities\gcc_csky.ld</LDFile>
--        <LibName>m;;core;netutils;common;osal;atcmd;lmac;wifi</LibName>
-+        <LibName>m;;core;netutils;common;osal;atcmd;lmac;wifi</LibName>
-         <LibPath>$(ProjectPath)/../libs</LibPath>
-         <OtherFlags>-Wl,-zmax-page-size=1024  -Wl,-Map=project.map</OtherFlags>
-         <AutoLDFile>no</AutoLDFile>
-@@ -1040,6 +1051,7 @@ Board: txw4002a
+@@ -1045,6 +1056,7 @@ Board: txw4002a
          <IncludeAllLibs>no</IncludeAllLibs>
          <LinkSpecsType>none</LinkSpecsType>
          <LinkUseNewlibNano>no</LinkUseNewlibNano>
@@ -415,7 +358,7 @@ index 7a40da9..3bf75bc 100644
        </Linker>
        <Debug>
          <LoadApplicationAtStartup>yes</LoadApplicationAtStartup>
-@@ -1124,6 +1136,12 @@ Board: txw4002a
+@@ -1129,6 +1141,12 @@ Board: txw4002a
          <Command>$(ProjectPath)/CSKYFlashProgramerConsole.bat</Command>
          <Arguments>$(CDKPath) CSKYFlashProgramerCfg</Arguments>
        </Flash>

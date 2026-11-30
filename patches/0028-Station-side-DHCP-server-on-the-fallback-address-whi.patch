@@ -1,7 +1,7 @@
-From 3302b2c0243b58cd5ece88a5177a34f019e1bb8c Mon Sep 17 00:00:00 2001
+From dd8026625da0d1e81048082319e33995c58edecf Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Sun, 22 Nov 2026 12:43:27 -0800
-Subject: [PATCH 28/28] Station side: DHCP server on the fallback address while
+Subject: [PATCH 28/31] Station side: DHCP server on the fallback address while
  there is no WiFi link
 
 After 60 s without a lease the device already falls back to 192.168.123.1.
@@ -42,10 +42,10 @@ index 0400e62..7c18bb7 100644
                  if(sys_cfgs.roam_start && sys_status.dhcpc_done) break;
                  os_printf(KERN_NOTICE"wifi connected, start dhcp client ...\r\n");
 diff --git a/project/main.c b/project/main.c
-index ce3a1cf..b1f5480 100644
+index 2242976..46ded1e 100644
 --- a/project/main.c
 +++ b/project/main.c
-@@ -339,6 +339,43 @@ const char *sys_dhcp_hostname(void)
+@@ -340,6 +340,43 @@ const char *sys_dhcp_hostname(void)
  }
  
  #define SYS_DHCPC_FALLBACK_SEC 60   /* no DHCP lease for this long: fall back to 192.168.123.1/24 */
@@ -89,7 +89,7 @@ index ce3a1cf..b1f5480 100644
  
  static void sys_dhcpc_check(void)
  {
-@@ -359,13 +396,17 @@ static void sys_dhcpc_check(void)
+@@ -360,13 +397,17 @@ static void sys_dhcpc_check(void)
          nolease_sec = 0;
      } else if (nolease_sec < SYS_DHCPC_FALLBACK_SEC && ++nolease_sec == SYS_DHCPC_FALLBACK_SEC) {
          ip_addr_t ip, mask, gw;

@@ -1,0 +1,78 @@
+From 12643c919560a3bb2021bfea69f2fe424f70a14f Mon Sep 17 00:00:00 2001
+From: aliosa27 <aliosa27@aliosa27.me>
+Date: Mon, 30 Nov 2026 06:44:52 -0800
+Subject: [PATCH 31/31] txw4002a.cdkproj: LF line endings on the webui entries
+ (left as CRLF by the 47054 rebase)
+
+---
+ project/txw4002a.cdkproj | 36 ++++++++++++++++++------------------
+ 1 file changed, 18 insertions(+), 18 deletions(-)
+
+diff --git a/project/txw4002a.cdkproj b/project/txw4002a.cdkproj
+index 504cfdb..ae84b6d 100644
+--- a/project/txw4002a.cdkproj
++++ b/project/txw4002a.cdkproj
+@@ -880,15 +880,15 @@ Board: txw4002a
+     <File Name="events.c">
+       <FileOption/>
+     </File>
+-    <File Name="webui.c">
+-      <FileOption/>
+-    </File>
+-    <File Name="webui.h">
+-      <FileOption/>
+-    </File>
+-    <File Name="webui_page.h">
+-      <FileOption/>
+-    </File>
++    <File Name="webui.c">
++      <FileOption/>
++    </File>
++    <File Name="webui.h">
++      <FileOption/>
++    </File>
++    <File Name="webui_page.h">
++      <FileOption/>
++    </File>
+   </VirtualDirectory>
+   <MonitorProgress>
+     <DebugLaunch>50</DebugLaunch>
+@@ -985,8 +985,8 @@ Board: txw4002a
+         <UseHardFloat>no</UseHardFloat>
+         <UseEnhancedLRW>no</UseEnhancedLRW>
+         <UseContinueBuild>no</UseContinueBuild>
+-        <ToolchainID/>
+-        <ToolchainVersion/>
++        <ToolchainID/>
++        <ToolchainVersion/>
+         <UseSemiHost>no</UseSemiHost>
+       </Target>
+       <Output>
+@@ -1056,7 +1056,7 @@ Board: txw4002a
+         <IncludeAllLibs>no</IncludeAllLibs>
+         <LinkSpecsType>none</LinkSpecsType>
+         <LinkUseNewlibNano>no</LinkUseNewlibNano>
+-        <LinkUseMinilibc>no</LinkUseMinilibc>
++        <LinkUseMinilibc>no</LinkUseMinilibc>
+       </Linker>
+       <Debug>
+         <LoadApplicationAtStartup>yes</LoadApplicationAtStartup>
+@@ -1141,12 +1141,12 @@ Board: txw4002a
+         <Command>$(ProjectPath)/CSKYFlashProgramerConsole.bat</Command>
+         <Arguments>$(CDKPath) CSKYFlashProgramerCfg</Arguments>
+       </Flash>
+-      <XCE>
+-        <XCEEnable>no</XCEEnable>
+-        <XCEWithBuildSystem>no</XCEWithBuildSystem>
+-        <XCEDescriptionFile/>
+-        <XCEOtherFlags/>
+-      </XCE>
++      <XCE>
++        <XCEEnable>no</XCEEnable>
++        <XCEWithBuildSystem>no</XCEWithBuildSystem>
++        <XCEDescriptionFile/>
++        <XCEOtherFlags/>
++      </XCE>
+     </BuildConfig>
+   </BuildConfigs>
+ </Project>

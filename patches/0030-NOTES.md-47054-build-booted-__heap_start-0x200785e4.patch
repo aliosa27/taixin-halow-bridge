@@ -1,0 +1,22 @@
+From f9102df6d11bec8152bef270c70fd41179a3483f Mon Sep 17 00:00:00 2001
+From: aliosa27 <aliosa27@aliosa27.me>
+Date: Mon, 30 Nov 2026 06:42:50 -0800
+Subject: [PATCH 30/31] NOTES.md: 47054 build booted (__heap_start 0x200785e4)
+
+---
+ NOTES.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/NOTES.md b/NOTES.md
+index 1626348..5a01b51 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -89,7 +89,7 @@ Measured from `project.map` ("Total ROM Size", and `__heap_start`, where the poo
+ | `main` with device log (NETLOG/NETAT off) and Range and power, 2026-11-20 (page 58.1 KB) | | 0x20078e08 | yes |
+ | `bridge` at 43933 with UART AT typing and station DHCP server, 2026-11-22 | | 0x20079094 (scripted link: 0x200790d8) | yes |
+ | Same on SDK 47054, all AT commands, 2026-11-30, scripted link | | 0x20079b64 | not tried |
+-| 47054 with `SYS_ATCMD_FACTORY` 0, 2026-11-30, scripted link | | 0x20078628 | not yet |
++| 47054 with `SYS_ATCMD_FACTORY` 0, 2026-11-30 (bin 470,032; scripted link 0x20078628) | | 0x200785e4 | yes |
+ 
+ The last booted build is only ~1 KB (1,032 bytes) below the failing one, so treat ~1 KB as the remaining margin until the cause is known. Any further growth has to be paid for first (a smaller page, or more `SYS_APP_*`/`SYS_ATCMD_*` flags off).
+ 

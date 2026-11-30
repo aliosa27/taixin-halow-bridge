@@ -1,7 +1,7 @@
-From 7f31c5b85d4b33aa570039df66fc91fa6e5bb4df Mon Sep 17 00:00:00 2001
+From 9259c6d63639cb9c8d06b9358ca098a3e2612e4c Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Fri, 20 Nov 2026 10:03:07 -0800
-Subject: [PATCH 14/28] DHCP host name (option 12) via the lwIP append hook;
+Subject: [PATCH 14/31] DHCP host name (option 12) via the lwIP append hook;
  shown on Status
 
 ---
@@ -35,10 +35,10 @@ index b7fc3b7..7526658 100644
  - **Editable `wifi_chan_list`**: re-added on 2026-11-18 as part of the region and bandwidth picker; see Web UI.
  
 diff --git a/project/main.c b/project/main.c
-index 709efb1..ce3a1cf 100644
+index d122f03..2242976 100644
 --- a/project/main.c
 +++ b/project/main.c
-@@ -310,6 +310,34 @@ __init static void sys_app_init(void)
+@@ -311,6 +311,34 @@ __init static void sys_app_init(void)
      */
  }
  

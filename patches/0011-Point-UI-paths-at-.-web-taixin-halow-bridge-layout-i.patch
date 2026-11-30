@@ -1,7 +1,7 @@
-From 8e1654aa79d93e4ce161f77ceaab5e58db1699d6 Mon Sep 17 00:00:00 2001
+From 5e9ce4a1e821588d8d9b25f744905201b5fb81b7 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Thu, 19 Nov 2026 18:45:08 -0800
-Subject: [PATCH 11/28] Point UI paths at ../web (taixin-halow-bridge layout);
+Subject: [PATCH 11/31] Point UI paths at ../web (taixin-halow-bridge layout);
  ignore CDK-generated files
 
 ---
@@ -12,10 +12,10 @@ Subject: [PATCH 11/28] Point UI paths at ../web (taixin-halow-bridge layout);
  4 files changed, 13 insertions(+), 7 deletions(-)
 
 diff --git a/.gitignore b/.gitignore
-index ee0cf5b..dfb7bc1 100644
+index 45d20af..6717f75 100644
 --- a/.gitignore
 +++ b/.gitignore
-@@ -34,3 +34,9 @@ Desktop.ini
+@@ -42,3 +42,9 @@ Desktop.ini
  /project/.cache/
  .vscode/
  /project/.cdk/
@@ -43,7 +43,7 @@ index 3c8f9f8..572909c 100644
    3. Rebuild the firmware.
    4. Check the gzip size reported by step 2. It is ~53 KB now; it costs the same amount of SRAM and counts against the OTA limit.
 diff --git a/README.md b/README.md
-index 0c5ba6f..6c97c75 100644
+index b89077a..90f4e85 100644
 --- a/README.md
 +++ b/README.md
 @@ -39,7 +39,7 @@ The firmware embeds the Taixin `hgic-wnb-web` admin UI (enabled by `SYS_APP_WEBU

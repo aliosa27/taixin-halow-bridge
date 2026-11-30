@@ -1,7 +1,7 @@
-From 42f7d5932e3504224f4e0c3e8a2ed3f55e20e21f Mon Sep 17 00:00:00 2001
+From f38ac042f86aead35cbbc33dc55a14f53247fad5 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Fri, 20 Nov 2026 17:40:51 -0800
-Subject: [PATCH 21/28] Debug page device log in place of netlog (NETLOG and
+Subject: [PATCH 21/31] Debug page device log in place of netlog (NETLOG and
  NETAT off); clearer confirmation wording
 
 ---
@@ -43,10 +43,10 @@ index fba9e53..ece7e41 100644
  
  ## AT reply gaps (found 2026-11-18, not fixed yet)
 diff --git a/project/project_config.h b/project/project_config.h
-index 1d5c729..3bbf812 100644
+index 42c0564..a23ed62 100644
 --- a/project/project_config.h
 +++ b/project/project_config.h
-@@ -3,8 +3,8 @@
+@@ -5,8 +5,8 @@
  #define SYS_WIFI_MODE       WIFI_MODE_AP
  #define SYS_APP_DHCPD       1
  #define SYS_APP_WNBOTA      1

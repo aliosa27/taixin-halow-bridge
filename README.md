@@ -6,7 +6,7 @@ This repository does not contain the vendor SDK. It holds:
 
 | Path | What |
 |---|---|
-| `patches/` | `git format-patch` series against [Taixin-Semiconductor/TXW8301_WNB](https://github.com/Taixin-Semiconductor/TXW8301_WNB) at `0e273c8` (SDK v2.4.1.3-43933) |
+| `patches/` | `git format-patch` series against [Taixin-Semiconductor/TXW8301_WNB](https://github.com/Taixin-Semiconductor/TXW8301_WNB) at `0e64a20` (SDK v2.4.1.3-47054) |
 | `web/` | The web admin UI (Vue 3 + Vite). It started from [Taixin-Semiconductor/hgic-wnb-web](https://github.com/Taixin-Semiconductor/hgic-wnb-web) (`2e0384c`) but has diverged too far to keep as a patch, so the full source is here. |
 | `scripts/` | `apply.sh` builds the patched firmware tree; `export-patches.sh` writes the patches back out. `upstream.env` pins the vendor commit. |
 | `tools/taixin-toolbox/` | Taixin toolbox: a desktop tool (Windows, macOS, Linux) that finds bridges over Ethernet, flashes firmware, resets settings, and talks to stock firmware's NETAT console and NETLOG stream. See its [README](tools/taixin-toolbox/README.md). |
@@ -203,7 +203,7 @@ CDK rewrites `txw4002a.mk`, `cdkws.mk`, `*.cdkws` and `*.modify.bat` on every op
 - TX power, power boost and extra ACK timeout are saved in the config and applied at boot.
 - `AT+SYSCFG` and the new `AT+SCAN?` reply through the AT channel.
 - AT commands can be typed in a serial terminal (UART1, 115200 8N1): input is echoed, Backspace works, and Enter runs the line. Tools that send whole lines work as before.
-- Removed to save SRAM: `AT+PING`/`AT+IPERF2` (~6 KB), and the NETAT and NETLOG network services (replaced by the Debug page; see [NETAT and NETLOG are off](#netat-and-netlog-are-off)).
+- Removed to save SRAM: `AT+PING`/`AT+IPERF2` (~6 KB), the factory and RF-lab test commands (`AT+QA_*`, `AT+TX_CW`, `AT+TX_START` and others; `SYS_ATCMD_FACTORY`, ~5.4 KB), and the NETAT and NETLOG network services (replaced by the Debug page; see [NETAT and NETLOG are off](#netat-and-netlog-are-off)).
 
 Defaults to change before shipping a product: WiFi passphrase `12345678`, web password `admin`.
 

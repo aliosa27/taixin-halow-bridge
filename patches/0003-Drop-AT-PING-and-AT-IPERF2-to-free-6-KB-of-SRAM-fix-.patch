@@ -1,7 +1,7 @@
-From 174c4cfc72aac1291ec816c422cd7b6970e83e3d Mon Sep 17 00:00:00 2001
+From b5c97ac8e1312a140dbf2dc5198fdabf68a574b6 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Wed, 18 Nov 2026 19:41:45 -0800
-Subject: [PATCH 03/28] Drop AT+PING and AT+IPERF2 to free ~6 KB of SRAM; fix
+Subject: [PATCH 03/31] Drop AT+PING and AT+IPERF2 to free ~6 KB of SRAM; fix
  MAC wrap
 
 - SYS_ATCMD_NETTEST (project_config.h, default 0) gates both commands,
@@ -29,10 +29,10 @@ index 504e156..50f81f1 100644
  - **`struct sys_config` (`syscfg.h`) must not change size.** syscfg checks the size, so changing it makes every upgraded device fall back to factory defaults. Put new persistent data in a separate syscfg region instead: map its name in `syscfg_info_get()` (`device.c`) and use `syscfg_read`/`syscfg_write`. Never call `syscfg_init()` a second time, because it re-creates the library's global mutex.
  - **lwIP:** `LWIP_SO_RCVTIMEO`/`SO_SNDTIMEO` are 0, and closed libraries share lwIP struct layouts, so do not change `lwipopts.h`. Use `lwip_select()` with a timeout before socket I/O. `MEMP_NUM_NETCONN` is only 6.
 diff --git a/project/atcmd.c b/project/atcmd.c
-index dcc2909..252ef45 100644
+index f76169e..65befe6 100644
 --- a/project/atcmd.c
 +++ b/project/atcmd.c
-@@ -174,10 +174,10 @@ static const struct hgic_atcmd static_atcmds[] = {
+@@ -177,10 +177,10 @@ static const struct hgic_atcmd static_atcmds[] = {
      { "AT+RSSI", sys_wifi_atcmd_get_rssi},
      
      { "AT+ROAM", sys_wifi_atcmd_roam},
@@ -46,10 +46,10 @@ index dcc2909..252ef45 100644
  #endif
  #if WIFI_REPEATER_SUPPORT
 diff --git a/project/project_config.h b/project/project_config.h
-index 7e1aa32..1d5c729 100644
+index 25be365..42c0564 100644
 --- a/project/project_config.h
 +++ b/project/project_config.h
-@@ -9,6 +9,7 @@
+@@ -11,6 +11,7 @@
  #define SYS_APP_WEBUI       1       //=1，打开内置Web管理页面 (http://192.168.123.1)
  #define WIFI_WNBAP_SUPPORT  1       //=1, WNB (Taixin bridge protocol) AP interface, selectable from the web UI
  #define WIFI_WNBSTA_SUPPORT 1       //=1, WNB (Taixin bridge protocol) STA interface, selectable from the web UI

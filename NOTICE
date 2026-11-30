@@ -5,7 +5,7 @@ by Taixin Semiconductor, licensed under the Apache License, Version 2.0:
 
   TXW8301_WNB    https://github.com/Taixin-Semiconductor/TXW8301_WNB
                  Copyright 2026 Taixin Semiconductor
-                 patches/ apply to commit 0e273c80ee141a8ee1273027d57a1aeaa8ec843c
+                 patches/ apply to commit 0e64a20c7c2ffe25d822405d948ce054d1e37bcd
 
   hgic-wnb-web   https://github.com/Taixin-Semiconductor/hgic-wnb-web
                  web/ is a modified version, derived from commit
