@@ -1,7 +1,7 @@
 From c2483a595961d6be59f7f2fdb2acc705f8513a78 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Fri, 20 Nov 2026 17:59:24 -0800
-Subject: [PATCH 22/31] Radio page: TX power, power boost and extra ACK timeout
+Subject: [PATCH 22/32] Radio page: TX power, power boost and extra ACK timeout
  (distance slider), saved and applied at boot
 
 ---

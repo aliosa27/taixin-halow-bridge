@@ -21,7 +21,8 @@
   const dashboardStore = useDashboardStore();
 
   const wifiBasicSettingsData =
-  ['wifi_mode', 'wifi_wnb', 'wifi_keymgmt', 'wifi_ssid', 'wifi_passwd', 'wifi_r_ssid', 'wifi_r_keymgmt', 'wifi_r_passwd', 'wifi_ap_hide'] as const;
+  ['wifi_mode', 'wifi_wnb', 'wifi_keymgmt', 'wifi_ssid', 'wifi_passwd', 'wifi_r_ssid', 'wifi_r_keymgmt', 'wifi_r_passwd', 'wifi_ap_hide',
+   'role_src', 'role_pin'] as const;
 
   export type wifiBasicSettings = {
     [key in typeof wifiBasicSettingsData[number]]: string;
@@ -194,15 +195,50 @@
     }
   });
 
+  /* ---- Role pin (firmware extension): role_src 0 use the pin, 1 ignore it, 2 auto;
+     role_pin as read at boot: 0 low (STA), 1 high (AP), 2 not connected, 3 not probed ---- */
+  const ROLE_SRC = { PIN: '0', SAVED: '1', AUTO: '2' } as const;
+  const hasRolePin = computed(() => {
+    const p = settingReactive.value.role_pin;
+    return p !== undefined && p !== '' && p !== '3';
+  });
+
+  const savedRole = computed(() => formDataStore.dataStore.wifiBasic?.role_src);
+
+  // Whether the pin picks the side: as at this boot, or after saving a changed role setting.
+  const pinDecides = computed(() => {
+    const src = settingReactive.value.role_src;
+    if (!hasRolePin.value || src === savedRole.value) return dashboardStore.deviceConfig.fixWiFiMode;
+    return src === ROLE_SRC.PIN || (src === ROLE_SRC.AUTO && settingReactive.value.role_pin !== '2');
+  });
+
+  // Pulled down, an unconnected pin reads low: station.
+  const pinSide = computed(() => settingReactive.value.role_pin === '1' ? WIFI_MODE.AP : WIFI_MODE.STA);
+
+  const pinStateText = computed(() => {
+    switch (settingReactive.value.role_pin) {
+    case '0': return t('pinLow');
+    case '1': return t('pinHigh');
+    default: return t('pinOpen');
+    }
+  });
+
   const modeChoices = computed(() => {
     const cfg = dashboardStore.deviceConfig;
-    const savedSide = formDataStore.dataStore.wifiBasic?.wifi_mode;
+    const side = hasRolePin.value ? pinSide.value : formDataStore.dataStore.wifiBasic?.wifi_mode;
     return modeDefs.filter((d) => {
       if (d.wnb === '1' && !cfg.wnbEn) return false;
-      if (d.mode === WIFI_MODE.APSTA) return !cfg.noAPSTAmode && !cfg.fixWiFiMode;
-      if (cfg.fixWiFiMode) return d.mode === savedSide;   // role pin decides the side
+      if (d.mode === WIFI_MODE.APSTA) return !cfg.noAPSTAmode && !pinDecides.value;
+      if (pinDecides.value) return d.mode === side;   // role pin decides the side
       return true;
     });
+  });
+
+  // A role change can leave the selected mode out of the choices: keep the flavour, take the pin's side.
+  watch(modeChoices, (choices) => {
+    if (choices.length === 0 || choices.some((m) => m.id === curMode.value)) return;
+    const wnb = settingReactive.value.wifi_wnb;
+    curMode.value = (choices.find((m) => m.wnb === wnb) ?? choices[0]).id;
   });
 
   const showModeSelect = computed(() => modeChoices.value.length > 1);
@@ -292,8 +328,18 @@
   </div>
   <div class="content">
     <form>
-      <fieldset v-if="showModeSelect">
+      <fieldset v-if="showModeSelect || hasRolePin">
         <legend>{{t('WiFiMode')}}</legend>
+        <div class="ctrl-group" v-if="hasRolePin">
+          <label for="rolesrc">{{t('roleSrc')}}</label>
+          <select id="rolesrc" v-model="settingReactive.role_src">
+            <option :value="ROLE_SRC.PIN">{{t('roleSrcPin')}}</option>
+            <option :value="ROLE_SRC.SAVED">{{t('roleSrcSaved')}}</option>
+            <option :value="ROLE_SRC.AUTO">{{t('roleSrcAuto')}}</option>
+          </select>
+          <span class="msg-help">{{pinStateText}}</span>
+        </div>
+        <template v-if="showModeSelect">
         <p class="intro">{{t('modeIntro')}}</p>
         <div class="modes">
           <label v-for="m in modeChoices" :key="m.id" class="mode" :class="{ sel: curMode === m.id }">
@@ -305,8 +351,9 @@
           </label>
         </div>
         <p class="note">{{t('compatNote')}}</p>
-        <p class="note" v-if="dashboardStore.deviceConfig.fixWiFiMode">{{t('pinNote')}}</p>
-        <p class="note warn" v-if="savedMode && curMode !== savedMode">{{t('rebootNote')}}</p>
+        </template>
+        <p class="note" v-if="pinDecides">{{t('pinNote')}}</p>
+        <p class="note warn" v-if="(savedMode && curMode !== savedMode) || (savedRole && settingReactive.role_src !== savedRole)">{{t('rebootNote')}}</p>
       </fieldset>
       <fieldset>
         <legend>{{configLabel}}</legend>
@@ -421,7 +468,14 @@
       "help_wnbsta": "Client using Taixin's WNB bridge protocol. Connects to a bridge in WNB Access Point mode, including devices on legacy 1.6x firmware, and can roam between WNB access points.",
       "help_apsta": "Joins an upstream access point and re-broadcasts it as a second access point to extend range.",
       "pinNote": "The access point / station side is set by the role pin (PA_8) at power-up, so only the protocol type can be changed here.",
-      "rebootNote": "Saving a new mode reboots the device (about 20 seconds). If it gets its IP address by DHCP, the address may change.",
+      "roleSrc": "Role pin",
+      "roleSrcPin": "Use the pin",
+      "roleSrcSaved": "Ignore the pin",
+      "roleSrcAuto": "Auto: use the pin if connected",
+      "pinLow": "At power-up the pin read low (station).",
+      "pinHigh": "At power-up the pin read high (access point).",
+      "pinOpen": "At power-up nothing was connected to the pin (it reads as station).",
+      "rebootNote": "Saving a new mode or role pin setting reboots the device (about 20 seconds). If it gets its IP address by DHCP, the address may change.",
       "apCfg": "Access point",
       "staCfg": "Connect to access point",
       "upstream": "Upstream access point",
