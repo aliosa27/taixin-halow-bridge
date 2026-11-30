@@ -1,7 +1,7 @@
 From dd8026625da0d1e81048082319e33995c58edecf Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Sun, 22 Nov 2026 12:43:27 -0800
-Subject: [PATCH 28/33] Station side: DHCP server on the fallback address while
+Subject: [PATCH 28/34] Station side: DHCP server on the fallback address while
  there is no WiFi link
 
 After 60 s without a lease the device already falls back to 192.168.123.1.

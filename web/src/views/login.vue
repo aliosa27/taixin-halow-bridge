@@ -103,7 +103,7 @@
   "enUS": {
     "Login": "Device Login",
     "webpasswd": "Login Password",
-    "invalidPasswd": "Invalid Password!!",
+    "invalidPasswd": "Incorrect Password, try again!",
     "ConnErr": "Connection Error, please retry!!",
     "LoginBtn": "Login",
     "ClearBtn": "Clear"
@@ -111,7 +111,7 @@
   "zhCN": {
     "Login": "设备登入",
     "webpasswd": "登入密码",
-    "invalidPasswd": "密码错误!!",
+    "invalidPasswd": "密码错误，请重试!",
     "ConnErr": "连接失败，请重试!!",
     "LoginBtn": "登入",
     "ClearBtn": "清除"
