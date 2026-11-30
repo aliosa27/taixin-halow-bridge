@@ -107,10 +107,10 @@
 			"progress": "Progress:",
 			"btnUpload": "Upload",
 			"confirmUpload": "Are you sure you want to upgrade?",
-			"uploadFail": "Upload firmware fail!!, please retry!!",
+			"uploadFail": "Firmware upload failed, please try again!",
 			"uploadSuccess": "Upgrade successful, reloading in 3 seconds",
-			"noFile": "No File selected!!",
-			"invalidFile": "Invalid file type!! Please select a .bin firmware file!!"
+			"noFile": "No file selected!",
+			"invalidFile": "Invalid file type! Please select a .bin firmware file."
 		},
 		"zhCN": {
 			"header": "设备固件升级",
@@ -119,10 +119,10 @@
 			"progress": "进度:",
 			"btnUpload": "上传",
 			"confirmUpload": "确认要更新固件??",
-			"uploadFail": "上传失败!!,请重试!!",
-			"uploadSuccess": "上传成功!!设备将会重启, 3秒后回到登录页面",
-			"noFile": "没有选择文件!!",
-			"invalidFile": "文件类型无效!! 请选择 .bin 固件文件!!"
+			"uploadFail": "上传失败，请重试!",
+			"uploadSuccess": "上传成功! 设备将会重启, 3秒后回到登录页面",
+			"noFile": "没有选择文件!",
+			"invalidFile": "文件类型无效! 请选择 .bin 固件文件。"
 		}
 	}
 </i18n>

@@ -198,7 +198,7 @@
         "confirmLoadDef": "Are you sure you want to reset the device to factory defaults?",
         "confirmReboot": "Are you sure you want to reboot the device?",
         "actionSuccess": "Operation successful, Logout in 3s",
-        "actionFail": "Operation fail, please try again!!",
+        "actionFail": "Operation failed, please try again!",
         "btnReboot": "Reboot",
         "btnLoadDef": "Load Default"
       },
@@ -214,7 +214,7 @@
         "confirmLoadDef": "您确认要恢复出厂配置?",
         "confirmReboot": "您确认要重启设备?",
         "actionSuccess": "执行成功, 3秒后回到登录页面",
-        "actionFail": "执行失败，请重试!!",
+        "actionFail": "执行失败，请重试!",
         "btnReboot": "重启",
         "btnLoadDef": "恢复"  
       }

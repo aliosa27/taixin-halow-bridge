@@ -1,7 +1,7 @@
 From 9c0dd7d6d8d0066928ff41f2b354df3e30bea3ea Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Sat, 21 Nov 2026 20:49:55 -0800
-Subject: [PATCH 25/34] Boot check: drop a saved config with no WiFi mode or a
+Subject: [PATCH 25/35] Boot check: drop a saved config with no WiFi mode or a
  zero static IP; notes on settings storage
 
 ---

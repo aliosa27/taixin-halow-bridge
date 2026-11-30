@@ -155,9 +155,9 @@
     "zhCN": {
       "saveApply": "保存&应用",
       "reset": "恢复",
-      "errInForm": "配置有误，请重新检查!!",
+      "errInForm": "配置有误，请重新检查!",
       "confirmPasswdChange": "你确认要修改登入密码?",
-      "logout": "3秒后回到登录页面!!"
+      "logout": "3秒后回到登录页面"
     }
   }
 </i18n>
