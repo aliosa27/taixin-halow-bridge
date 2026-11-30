@@ -1,5 +1,8 @@
 <script setup lang="ts">
+  import { ref, onBeforeMount } from 'vue';
   import { useI18n } from 'vue-i18n';
+  import { getSettings, RET } from '@/wnbCom';
+  import { useDashboardStore } from '@/store';
   import { Icon } from '@vicons/utils';
   import { CodeOutlined, BugReportOutlined, UpgradeOutlined } from '@vicons/material';
 
@@ -16,6 +19,15 @@
     { k: 'vendorFw', r: 'Taixin-Semiconductor/TXW8301_WNB' },
     { k: 'vendorUi', r: 'Taixin-Semiconductor/hgic-wnb-web' }
   ];
+
+  // Taixin SDK this image was built from, taken from the device's version string
+  // "v2.4.1.3-47054 app-1": SDK v2.4.1.3, SVN revision 47054 (the vendor repo's version number).
+  const sdkVer = ref('');
+  onBeforeMount(async () => {
+    const resp = await getSettings(['fwver'], useDashboardStore().authToken);
+    const m = resp.state === RET.OK ? /^v([\d.]+)-(\d+)/.exec(resp.settings.fwver || '') : null;
+    if (m) sdkVer.value = 'v' + m[1] + ', SVN ' + m[2];
+  });
 </script>
 
 <template>
@@ -29,7 +41,8 @@
       <dl class="kv">
         <template v-for="s in sources" :key="s.r">
           <dt>{{t(s.k)}}</dt>
-          <dd><a :href="GH + s.r" target="_blank" rel="noopener">{{s.r}}</a></dd>
+          <dd><a :href="GH + s.r" target="_blank" rel="noopener">{{s.r}}</a>
+            <span v-if="s.k === 'vendorFw' && sdkVer" class="ver">{{t('builtFrom')}} {{sdkVer}}</span></dd>
         </template>
       </dl>
       <p class="hint">{{t('license')}}</p>
@@ -60,6 +73,7 @@
   /* links are long: label above, link below, left-aligned, wrapping inside the card */
   .card { min-width: 0; }
   .kv { grid-template-columns: 1fr; gap: .15rem; }
+  .ver { display: block; font-size: .85em; color: var(--muted); }
   .kv dd { text-align: left; margin-bottom: .45rem; min-width: 0; overflow-wrap: anywhere; }
 </style>
 
@@ -71,6 +85,7 @@
       "source": "Source code",
       "thisProject": "This firmware",
       "vendorFw": "Vendor SDK",
+      "builtFrom": "This image:",
       "vendorUi": "Vendor web UI",
       "license": "Built from the Taixin SDK with patches; the web UI is derived from the vendor UI (Apache-2.0).",
       "updates": "Firmware updates",
