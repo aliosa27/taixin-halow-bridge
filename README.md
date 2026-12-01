@@ -10,7 +10,7 @@ This repository does not contain the vendor SDK. It holds:
 | `web/` | The web admin UI (Vue 3 + Vite). It started from [Taixin-Semiconductor/hgic-wnb-web](https://github.com/Taixin-Semiconductor/hgic-wnb-web) (`2e0384c`) but has diverged too far to keep as a patch, so the full source is here. |
 | `scripts/` | `apply.sh` builds the patched firmware tree; `export-patches.sh` writes the patches back out. `upstream.env` pins the vendor commit. |
 | `tools/taixin-toolbox/` | Taixin toolbox: a desktop tool (Windows, macOS, Linux) that finds bridges over Ethernet, flashes firmware, resets settings, and talks to stock firmware's NETAT console and NETLOG stream. See its [README](tools/taixin-toolbox/README.md). |
-| `docs/` | [WNB OTA protocol](docs/wnb-ota-protocol.md) notes, and the screenshots used below. |
+| `docs/` | Protocol notes: [WNB OTA](docs/wnb-ota-protocol.md), [NETAT](docs/netat-protocol.md) and [NETLOG](docs/netlog-protocol.md); the [2.x AT command reference](docs/at-commands-2x.md); and the screenshots used below. The NETAT, NETLOG and AT notes came from [taixin_tools](https://github.com/aliosa27/taixin_tools). |
 
 Ready-built firmware is on the [releases page](https://github.com/aliosa27/taixin-halow-bridge/releases).
 
@@ -79,7 +79,7 @@ With a static address (LAN / IP page) there is no fallback. The device keeps the
 
 ### NETAT and NETLOG are off
 
-Stock Taixin firmware runs two UDP broadcast services for Taixin's PC tools: **NETAT** (AT commands over the network) and **NETLOG** (the device log over the network). This firmware turns both off to save SRAM. They are replaced by the web UI's **Debug** page, which has an AT console and a live device log.
+Stock Taixin firmware runs two UDP broadcast services for Taixin's PC tools: **NETAT** (AT commands over the network) and **NETLOG** (the device log over the network); see the [NETAT](docs/netat-protocol.md) and [NETLOG](docs/netlog-protocol.md) protocol notes. This firmware turns both off to save SRAM. They are replaced by the web UI's **Debug** page, which has an AT console and a live device log.
 
 - **Taixin's PC tools:** Taixin's NETAT and NETLOG programs get no answer from a device on this firmware. So do the **NETAT console** and **NETLOG** tabs of Taixin toolbox; those tabs are for devices still on stock firmware.
 - **Still on:**
