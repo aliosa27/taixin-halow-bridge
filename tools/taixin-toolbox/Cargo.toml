@@ -3,7 +3,7 @@ name = "taixin-toolbox"
 version = "0.3.0"
 edition = "2021"
 description = "Find, flash and debug Taixin TXW8301 HaLow bridges: Ethernet OTA, NETAT console, NETLOG viewer"
-license = "Apache-2.0"
+license = "PolyForm-Noncommercial-1.0.0"
 
 [dependencies]
 eframe = "0.29"

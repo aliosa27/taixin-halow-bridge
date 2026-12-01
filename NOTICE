@@ -13,3 +13,6 @@ by Taixin Semiconductor, licensed under the Apache License, Version 2.0:
 
 The patches and the files in web/ have been modified from the originals;
 see the git history and the commit messages of patches/ for the changes.
+
+Original work in this repository is licensed separately under the PolyForm
+Noncommercial License 1.0.0; see LICENSE.

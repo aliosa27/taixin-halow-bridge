@@ -87,7 +87,7 @@
       "vendorFw": "Vendor SDK",
       "builtFrom": "This image:",
       "vendorUi": "Vendor web UI",
-      "license": "Built from the Taixin SDK with patches; the web UI is derived from the vendor UI (Apache-2.0).",
+      "license": "Changes: PolyForm Noncommercial 1.0.0. Built from the Taixin SDK with patches; the web UI is derived from the vendor UI (both Apache-2.0).",
       "updates": "Firmware updates",
       "releases": "Releases",
       "updateHint": "New firmware is published on the releases page. Download the .bin file and install it on the Firmware page.",

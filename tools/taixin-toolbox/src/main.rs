@@ -85,8 +85,8 @@ fn about_tab(ui: &mut egui::Ui) {
             }
             ui.label(
                 egui::RichText::new(
-                    "Apache-2.0. The firmware is built from the Taixin SDK with patches; its web UI is derived \
-                     from the vendor UI.",
+                    "PolyForm Noncommercial 1.0.0. The firmware is built from the Taixin SDK (Apache-2.0) with \
+                     patches; its web UI is derived from the vendor UI (Apache-2.0).",
                 )
                 .small()
                 .weak(),

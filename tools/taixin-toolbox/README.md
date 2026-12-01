@@ -50,4 +50,4 @@ The protocol, the flashing rules and build notes are in [docs/wnb-ota-protocol.m
 
 ## License
 
-Apache-2.0.
+PolyForm Noncommercial 1.0.0, like the rest of [taixin-halow-bridge](../../LICENSE): free for noncommercial use. For commercial use, contact aliosa27@aliosa27.me.

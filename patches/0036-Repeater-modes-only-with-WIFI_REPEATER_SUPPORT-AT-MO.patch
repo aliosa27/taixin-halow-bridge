@@ -1,7 +1,7 @@
 From 16b58f1c4bd957846805b1ddceb5bf052e5108d8 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Mon, 30 Nov 2026 21:09:58 -0800
-Subject: [PATCH 36/37] Repeater modes only with WIFI_REPEATER_SUPPORT: AT+MODE
+Subject: [PATCH 36/38] Repeater modes only with WIFI_REPEATER_SUPPORT: AT+MODE
  and saved configs; apwnbap boot index
 
 ---

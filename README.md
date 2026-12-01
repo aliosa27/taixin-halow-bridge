@@ -214,4 +214,8 @@ Defaults to change before shipping a product: WiFi passphrase `12345678`, web pa
 
 ## License
 
-Apache License 2.0, like both upstream projects. See `LICENSE` and `NOTICE`.
+This project's own work (the firmware changes, the web UI changes, Taixin toolbox, scripts and docs) is under the [PolyForm Noncommercial License 1.0.0](LICENSE-POLYFORM-NONCOMMERCIAL-1.0.0): free for personal, hobby, research, educational and other noncommercial use. Taixin's SDK and the vendor web UI it builds on stay under the [Apache License 2.0](LICENSE-APACHE-2.0) (see `NOTICE`). Released firmware images contain both. Details are in [`LICENSE`](LICENSE).
+
+Commits up to `eae7abf` and releases up to 2026.11.22 were published under Apache 2.0 alone and stay available under it.
+
+For commercial use, contact aliosa27@aliosa27.me for a commercial licence.
