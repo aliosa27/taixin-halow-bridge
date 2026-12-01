@@ -1,6 +1,6 @@
 # taixin-halow-bridge
 
-Modifications to the Taixin TXW8301 (TXW4002A) 802.11ah HaLow wireless-bridge (WNB) firmware: an embedded web admin UI, HaLow channel planning, AT command fixes and a DHCP fallback address.
+Modifications to the Taixin TXW8301 (TXW4002A) 802.11ah HaLow wireless-bridge (WNB) firmware: an embedded web admin UI, HaLow channel planning, serial passthrough, AT command fixes and a DHCP fallback address.
 
 This repository does not contain the vendor SDK. It holds:
 
@@ -112,7 +112,7 @@ Stock Taixin firmware runs two UDP broadcast services for Taixin's PC tools: **N
 ![WiFi page](docs/screenshots/wifi.png)
 
 - **Operating mode:** standard 802.11ah access point/station, or Taixin's WNB bridge protocol. A link needs one access point and one station of the same type. For now, the standard modes only link Taixin devices on 2.x firmware; the WNB modes also connect to devices on legacy 1.6x firmware.
-- The access point or station side is set by the role pin (PA_8) at power-up, so the page only changes the protocol type.
+- **Role pin:** by default the role pin (PA_8) picks the access point or station side at power-up, and the page only changes the protocol type. For boards where the pin is missing or not wired, the **Role pin** setting can ignore it (the side you pick here is used) or use it only when something drives it (Auto). The page shows what the pin read at power-up. Changing it reboots.
 - **Security:** open or WPA-PSK (plus WPA3-SAE/OWE when the firmware supports them), with a passphrase or a raw 64-hex-digit PSK.
 - **Pairing:** the same as holding the pair button. Start it here and on the other device; the station takes the access point's SSID and key. It stops after 60 seconds.
 
@@ -145,6 +145,7 @@ With a static address, you set the IP, netmask and gateway, and you can run the 
 - Reboot, or reset to factory defaults.
 - **Device name** (up to 7 characters, with a counter), and a preview of the **network host name** sent to your DHCP server.
 - MAC address and login password.
+- **Serial passthrough** (newer than this screenshot): on/off and baud rate (9600–230400). Data on the debug UART (UART1, the console pins) is broadcast over HaLow to every device with passthrough on, and their data comes out of this device's UART. While it is on, the UART carries no log and no AT commands; use the Debug page. Changing it reboots.
 
 ### Firmware
 
@@ -158,11 +159,12 @@ Upload a `.bin` to upgrade, as described under [Later upgrades](#later-upgrades-
 
 - **AT console:** runs AT commands exactly as on the UART, with history (↑/↓) and quick buttons for common queries. Commands that change or erase settings run too, and they bypass the web UI's checks.
 - **Device log:** a live view of the device's log output (what the UART prints), with Start/Stop, Clear and Save to a file. The device keeps the last 1 KB, so keep the page open to follow it. Capture stops on its own 30 seconds after the page stops polling.
+- **Boot log** (newer than this screenshot): the log from the first 30 seconds after power-up (the first 2 KB), kept until the next reboot, with Refresh and Save. With serial passthrough on, this is where the boot messages go.
 - Some commands print to the device log rather than replying in the console. The log above shows the radio status the firmware prints (signal, MCS, EVM, chip temperature).
 
 ### About
 
-Source links (this firmware, the vendor SDK and web UI), the releases page for new firmware, and where to report an issue.
+Source links (this firmware, the vendor SDK and web UI), the Taixin SDK version and SVN revision the running image was built from, the releases page for new firmware, and where to report an issue.
 
 ## Building
 
@@ -203,7 +205,10 @@ CDK rewrites `txw4002a.mk`, `cdkws.mk`, `*.cdkws` and `*.modify.bat` on every op
 - TX power, power boost and extra ACK timeout are saved in the config and applied at boot.
 - `AT+SYSCFG` and the new `AT+SCAN?` reply through the AT channel.
 - AT commands can be typed in a serial terminal (UART1, 115200 8N1): input is echoed, Backspace works, and Enter runs the line. Tools that send whole lines work as before.
-- Removed to save SRAM: `AT+PING`/`AT+IPERF2` (~6 KB), the factory and RF-lab test commands (`AT+QA_*`, `AT+TX_CW`, `AT+TX_START` and others; `SYS_ATCMD_FACTORY`, ~5.4 KB), and the NETAT and NETLOG network services (replaced by the Debug page; see [NETAT and NETLOG are off](#netat-and-netlog-are-off)).
+- Serial passthrough (Taixin's `SYS_APP_UART_P2P`) is built in and switched on, with its baud rate, from the web UI instead of at build time. The boot log is captured for the Debug page, and with passthrough on, nothing is printed on the UART.
+- Role pin setting: use the pin (vendor behaviour), ignore it, or Auto. Also `AT+ROLE`.
+- Repeater modes are refused unless the firmware is built with repeater support: `AT+MODE` no longer accepts them, and one saved by a repeater build becomes its station side at boot. Fixed: the two-AP mode `apwnbap` started a nonexistent interface at boot.
+- Removed to save SRAM: `AT+PING`/`AT+IPERF2` (~6 KB), the factory and RF-lab test commands (`AT+QA_*`, `AT+TX_CW`, `AT+TX_START` and others; `SYS_ATCMD_FACTORY`, ~5.4 KB), the NETAT and NETLOG network services (replaced by the Debug page; see [NETAT and NETLOG are off](#netat-and-netlog-are-off)), power-save server keep-alive (`WIFI_PSALIVE_SUPPORT`, ~3.7 KB, for sleeping stations) and the unused SDIO slave driver (~2 KB).
 
 Defaults to change before shipping a product: WiFi passphrase `12345678`, web password `admin`.
 

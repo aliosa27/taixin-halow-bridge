@@ -1,7 +1,7 @@
 <script setup lang="ts">
-  import { ref, nextTick, onUnmounted } from 'vue';
+  import { ref, nextTick, onMounted, onUnmounted } from 'vue';
   import { useI18n } from 'vue-i18n';
-  import { atCommand, logRead, RET } from '@/wnbCom';
+  import { atCommand, logRead, bootLog, RET } from '@/wnbCom';
   import { useDashboardStore } from '@/store';
   import { logoutIn3s } from '@/router';
   import msgPopupVue from '@/components/msgPopup.vue';
@@ -104,14 +104,34 @@
     if (timer) clearTimeout(timer);
   }
 
-  function saveLog() {
+  function saveText(text: string, name: string) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([logText.value], { type: 'text/plain' }));
-    a.download = 'halow-bridge-log.txt';
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    a.download = name;
     a.click();
     URL.revokeObjectURL(a.href);
   }
 
+  function saveLog() {
+    saveText(logText.value, 'halow-bridge-log.txt');
+  }
+
+  /* ---- Boot log: captured by the firmware during the first 30 s after power-up ---- */
+  const bootText = ref<string>('');
+  const bootErr = ref<string>('');
+
+  async function loadBoot() {
+    const r = await bootLog(dashboardStore.authToken);
+    if (r.state === RET.AUTH_FAIL) {
+      popAuthFail.value = true;
+      logoutIn3s();
+      return;
+    }
+    bootErr.value = r.state === RET.OK ? '' : t('logErr');
+    bootText.value = r.text.replace(/\x1b\[[0-9;]*m/g, '').replace(/\r/g, '');
+  }
+
+  onMounted(loadBoot);
   onUnmounted(stopLog);
 
   function onKey(e: KeyboardEvent) {
@@ -158,6 +178,17 @@
         <button type="button" :disabled="!logText" @click="saveLog">{{t('save')}}</button>
       </div>
       <p class="hint">{{t('logHelp')}}</p>
+    </section>
+    <section class="card log-card">
+      <h3><Icon><ArticleOutlined /></Icon>{{t('boot')}}
+        <span class="chip" v-if="bootErr">{{bootErr}}</span>
+      </h3>
+      <pre class="term">{{bootText || t('bootEmpty')}}</pre>
+      <div class="at-line">
+        <button type="button" @click="loadBoot">{{t('refresh')}}</button>
+        <button type="button" :disabled="!bootText" @click="saveText(bootText, 'halow-bridge-boot.txt')">{{t('save')}}</button>
+      </div>
+      <p class="hint">{{t('bootHelp')}}</p>
     </section>
   </div>
   <msgPopupVue v-model:pop="popAuthFail" mode="Logout">{{tg('authTMout')}}</msgPopupVue>
@@ -209,7 +240,11 @@
       "start": "Start",
       "stop": "Stop",
       "save": "Save",
-      "logHelp": "Shows log lines from the moment it is started; the device keeps the last 1 KB, so keep this page open to follow it. Capture stops on its own 30 s after this page stops polling."
+      "logHelp": "Shows log lines from the moment it is started; the device keeps the last 1 KB, so keep this page open to follow it. Capture stops on its own 30 s after this page stops polling.",
+      "boot": "Boot log",
+      "bootEmpty": "Nothing captured.",
+      "refresh": "Refresh",
+      "bootHelp": "The log from the first 30 seconds after power-up (up to 2 KB), kept until the next reboot."
     }
   }
 </i18n>

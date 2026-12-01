@@ -19,7 +19,7 @@
   const dashboardStore = useDashboardStore();
   const formDataStore = useFormDataStore();
 
-  const deviceSettingData = ['hostname', 'web_passwd', 'mac_addr'] as const;
+  const deviceSettingData = ['hostname', 'web_passwd', 'mac_addr', 'uart_p2p', 'uart_baud'] as const;
 
   type deviceSettings = {
     [key in typeof deviceSettingData[number]]: string;
@@ -33,6 +33,14 @@
     const mac = (settingReactive.value.mac_addr || '').toLowerCase().split(':');
     return name + '-' + (mac.length === 6 ? mac.slice(3).join('') : 'xxxxxx');
   });
+
+  // Serial passthrough (firmware extension, SYS_APP_UART_P2P): starts at boot, so a change reboots
+  const hasP2P = computed(() => !!settingReactive.value.uart_p2p);
+  const p2pChanged = computed(() => {
+    const s = formDataStore.dataStore.deviceManage;
+    return !!s && (s.uart_p2p !== settingReactive.value.uart_p2p || s.uart_baud !== settingReactive.value.uart_baud);
+  });
+  const bauds = ['9600', '19200', '38400', '57600', '115200', '230400'];
 
   onBeforeMount(async () => loadPageData(
     dashboardStore.authToken,
@@ -170,6 +178,25 @@
             <span class="msg-warn">{{showInputErrMsg.passwd}}</span>
           </div>
         </fieldset>
+        <fieldset v-if="hasP2P">
+          <legend>{{t('p2p')}}</legend>
+          <div class="ctrl-group">
+            <label for="p2pen">{{t('p2pEn')}}</label>
+            <select id="p2pen" v-model="settingReactive.uart_p2p">
+              <option value="0">{{t('off')}}</option>
+              <option value="1">{{t('on')}}</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label for="p2pbaud">{{t('baud')}}</label>
+            <select id="p2pbaud" v-model="settingReactive.uart_baud">
+              <option v-if="!bauds.includes(settingReactive.uart_baud)" :value="settingReactive.uart_baud">{{settingReactive.uart_baud}}</option>
+              <option v-for="b in bauds" :key="b" :value="b">{{b}}</option>
+            </select>
+            <span class="msg-warn" v-if="p2pChanged">{{t('p2pReboot')}}</span>
+            <span class="msg-help">{{t('p2pHelp')}}</span>
+          </div>
+        </fieldset>
       </form>
       <saveApplyBtnVue which-settings="deviceManage" v-model:setting-reactive="settingReactive" :input-checked="inputOK"></saveApplyBtnVue>
     </div>
@@ -200,7 +227,14 @@
         "actionSuccess": "Operation successful, Logout in 3s",
         "actionFail": "Operation failed, please try again!",
         "btnReboot": "Reboot",
-        "btnLoadDef": "Load Default"
+        "btnLoadDef": "Load Default",
+        "p2p": "Serial passthrough",
+        "p2pEn": "Passthrough",
+        "off": "Off",
+        "on": "On",
+        "baud": "Baud rate",
+        "p2pHelp": "Data on the console UART is broadcast to every device with passthrough on, and theirs comes out here. While on, the UART carries no log and no AT commands: use the Debug page.",
+        "p2pReboot": "Saving reboots the device."
       },
       "zhCN": {
         "header": "设备管理",

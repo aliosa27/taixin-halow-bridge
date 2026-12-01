@@ -31,3 +31,15 @@ export async function logRead(seq: number, authToken: string): Promise<{ state: 
     return { state: RET.TIME_OUT, seq, text: '' };
   }
 }
+
+/** Firmware extension (webui.c): the first 30 s of log output after boot (up to 2 KB), as captured. */
+export async function bootLog(authToken: string): Promise<{ state: RET, text: string }> {
+  try {
+    const resp = await fetch(settingsPath, new fetchOptions('bootlog', authToken));
+    if (resp.status === 401) return { state: RET.AUTH_FAIL, text: '' };
+    if (!resp.ok) return { state: RET.FAIL, text: '' };
+    return { state: RET.OK, text: await resp.text() };
+  } catch {
+    return { state: RET.TIME_OUT, text: '' };
+  }
+}
