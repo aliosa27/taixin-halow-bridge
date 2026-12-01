@@ -1,7 +1,7 @@
 From 65c4b5a3f5092e42c719ea0e8cb16f8081444f30 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Mon, 30 Nov 2026 06:15:38 -0800
-Subject: [PATCH 29/35] SDK 47054: factory/RF-lab AT commands behind
+Subject: [PATCH 29/36] SDK 47054: factory/RF-lab AT commands behind
  SYS_ATCMD_FACTORY (0)
 
 The 47054 libs add ~2.7 KB of linked size. Dropping 20 factory QA/SMT and

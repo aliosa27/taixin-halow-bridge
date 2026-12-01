@@ -1,0 +1,106 @@
+From 16b58f1c4bd957846805b1ddceb5bf052e5108d8 Mon Sep 17 00:00:00 2001
+From: aliosa27 <aliosa27@aliosa27.me>
+Date: Mon, 30 Nov 2026 21:09:58 -0800
+Subject: [PATCH 36/36] Repeater modes only with WIFI_REPEATER_SUPPORT: AT+MODE
+ and saved configs; apwnbap boot index
+
+---
+ NOTES.md               |  4 ++++
+ project/main.c         |  2 +-
+ project/syscfg.c       |  9 +++++++++
+ sdk/lib/common/atcmd.c | 20 ++++++++++++++++----
+ 4 files changed, 30 insertions(+), 5 deletions(-)
+
+diff --git a/NOTES.md b/NOTES.md
+index e34c436..19776a1 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -111,6 +111,10 @@ Rebased the 28 `bridge` commits from upstream `0e273c8` (43933) onto `0e64a20` (
+ - **Size.** The closed libs grew ~2.7 KB of linked size (umac, lmac, OTA CRC). That put the image ~2.4 KB past the build that failed to boot. Paid for by `SYS_ATCMD_FACTORY` 0, which drops 20 factory/RF-lab AT commands from the table, and `--gc-sections` drops their handlers: about 5.4 KB. Dropped: `AT+QA_*`, `TX_CW`, `TX_START`, `TX_CONT`, `TX_STEP`, `TX_TRIG`, `TX_TYPE`, `TX_LEN`, `TX_DST_ADDR`, `TX_PHA_AMP`, `TEST_START`, `SMT_DAT`, `ADC_DUMP`, `FT_ATT`, `LO_TABLE`. Net: ~2.7 KB smaller than the 43933 build.
+ - **Measuring without CDK.** `__heap_start` was measured with a script, not CDK. It compiles every rule in CDK's generated `txw4002a.mk`, plus `errlog.c`/`timezone.c`, which the old `.mk` lacks. It then links with the `.mk` link options and libs. On the 43933 tree it gives 0x200790d8 against CDK's 0x20079094, so treat it as ±0x50. CDK's own map is the final word.
+ 
++## Repeater off in main (2026-11-30)
++
++`WIFI_REPEATER_SUPPORT` is 0 here; repeater work is on the `repeater` branch. The web UI already hid and refused it. Two other paths reached it: `AT+MODE` accepted the four repeater modes (`apsta`, `apwnbsta`, `wnbapwnbsta`, `wnbapsta`), now only with `WIFI_REPEATER_SUPPORT`, and a repeater mode saved by a repeater build passed `syscfg_check`, which now turns it into its station side (`wificfg_get_ifidx(mode, 0)`) and saves. Either way the device started only the station side and the web UI called it Repeater. Also fixed: `sys_wifi_start` kept the interface index in a `uint8`, so `apwnbap` (two APs, -1) started interface 255 at boot. Scripted link 0x20078af0.
++
+ ## Role pin override (2026-11-30, untested)
+ 
+ On some boards the role pin (`WNB_ROLEKEY_IO`, PA_8) is internal or missing. Pulled down, a missing pin reads low, so the device was stuck as a station. Now there is a setting for it:
+diff --git a/project/main.c b/project/main.c
+index 455b0d5..48a6175 100644
+--- a/project/main.c
++++ b/project/main.c
+@@ -150,7 +150,7 @@ __init static void sys_wifi_wnbsta_init(void)
+ 
+ __init static void sys_wifi_start(void)
+ {
+-    uint8 ifidx = wificfg_get_ifidx(sys_cfgs.wifi_mode, 0);
++    int32 ifidx = wificfg_get_ifidx(sys_cfgs.wifi_mode, 0);   /* was uint8, so apwnbap (-1) started interface 255 */
+ 
+     if (ifidx < 0) {
+         ieee80211_iface_start(WIFI_MODE_AP);
+diff --git a/project/syscfg.c b/project/syscfg.c
+index 6f971c9..1a46632 100644
+--- a/project/syscfg.c
++++ b/project/syscfg.c
+@@ -237,6 +237,15 @@ void syscfg_check(void)
+         syscfg_loaddef("syscfg");
+         mcu_reset();
+     }
++#if !WIFI_REPEATER_SUPPORT
++    /* Repeater mode saved by a repeater build: this build would start only the
++       station side and label it Repeater. Make it that station for real. */
++    if (MODE_IS_REPEATER(sys_cfgs.wifi_mode)) {
++        sys_cfgs.wifi_mode = wificfg_get_ifidx(sys_cfgs.wifi_mode, 0);
++        os_printf("syscfg: no repeater support, mode %s\r\n", wificfg_wifimode_str());
++        syscfg_save();
++    }
++#endif
+ }
+ 
+ int32 wificfg_flush(uint8 ifidx)
+diff --git a/sdk/lib/common/atcmd.c b/sdk/lib/common/atcmd.c
+index a86628a..bebe9e3 100644
+--- a/sdk/lib/common/atcmd.c
++++ b/sdk/lib/common/atcmd.c
+@@ -326,24 +326,36 @@ int32 sys_wifi_atcmd_set_wifimode(const char *cmd, char *argv[], uint32 argc)
+             mode = WIFI_MODE_AP;
+         } else if (os_strcasecmp(argv[0], "sta") == 0) {
+             mode = WIFI_MODE_STA;
+-        } else if (os_strcasecmp(argv[0], "apsta") == 0) {
++        }
++        /* Repeater modes only with repeater support: without it only the
++           station side starts, and no hotspot. */
++#if WIFI_REPEATER_SUPPORT
++        else if (os_strcasecmp(argv[0], "apsta") == 0) {
+             mode = WIFI_MODE_AP_STA;
+         }
++#endif
+ #if WIFI_WNBSTA_SUPPORT
+         else if (os_strcasecmp(argv[0], "wnbsta") == 0) {
+             mode = WIFI_MODE_WNBSTA;
+-        } else if (os_strcasecmp(argv[0], "apwnbsta") == 0) {
++        }
++#if WIFI_REPEATER_SUPPORT
++        else if (os_strcasecmp(argv[0], "apwnbsta") == 0) {
+             mode = WIFI_MODE_AP_WNBSTA;
+         } else if (os_strcasecmp(argv[0], "wnbapwnbsta") == 0) {
+             mode = WIFI_MODE_WNBAP_WNBSTA;
+         }
+ #endif
++#endif
+ #if WIFI_WNBAP_SUPPORT
+         else if (os_strcasecmp(argv[0], "wnbap") == 0) {
+             mode = WIFI_MODE_WNBAP;
+-        } else if (os_strcasecmp(argv[0], "wnbapsta") == 0) {
++        }
++#if WIFI_REPEATER_SUPPORT
++        else if (os_strcasecmp(argv[0], "wnbapsta") == 0) {
+             mode = WIFI_MODE_WNBAP_STA;
+-        } else if (os_strcasecmp(argv[0], "apwnbap") == 0) {
++        }
++#endif
++        else if (os_strcasecmp(argv[0], "apwnbap") == 0) {
+             mode = WIFI_MODE_AP_WNBAP;
+         } 
+ #endif
