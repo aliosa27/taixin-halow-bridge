@@ -1,7 +1,7 @@
 From e0214d8f30c83d999d052493e16ce585de6016b0 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Mon, 30 Nov 2026 13:18:30 -0800
-Subject: [PATCH 33/38] Web UI: show the Taixin SDK version and SVN revision on
+Subject: [PATCH 33/39] Web UI: show the Taixin SDK version and SVN revision on
  About
 
 ---

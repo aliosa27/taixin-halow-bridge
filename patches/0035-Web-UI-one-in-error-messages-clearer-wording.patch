@@ -1,7 +1,7 @@
 From fd595aa75c2d53387097c69cb110310008dc7dde Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Mon, 30 Nov 2026 14:57:00 -0800
-Subject: [PATCH 35/38] Web UI: one "!" in error messages, clearer wording
+Subject: [PATCH 35/39] Web UI: one "!" in error messages, clearer wording
 
 ---
  project/webui_page.h | 7289 +++++++++++++++++++++---------------------

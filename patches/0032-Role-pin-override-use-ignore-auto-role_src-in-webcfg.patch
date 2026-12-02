@@ -1,7 +1,7 @@
 From 2610f549a51ee15358a85544547e20e47d570209 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Mon, 30 Nov 2026 12:09:50 -0800
-Subject: [PATCH 32/38] Role pin override: use / ignore / auto (role_src in
+Subject: [PATCH 32/39] Role pin override: use / ignore / auto (role_src in
  webcfg)
 
 For boards where the role pin is internal or missing. The setting is a

@@ -1,0 +1,99 @@
+From 5cfdaff3a8abfd17d544c029c85623e3ddacac15 Mon Sep 17 00:00:00 2001
+From: aliosa27 <aliosa27@aliosa27.me>
+Date: Tue, 1 Dec 2026 16:58:10 -0800
+Subject: [PATCH 39/39] Web AT console: allocate the reply buffer per command
+ and free it after the reply
+
+The 2 KB buffer was kept for the life of the device in case the AT task
+printed after the page stopped waiting. It is now detached under
+disable_irq before it is freed, and the output callback drops late output
+when no buffer is attached. Gives 2 KB of heap back after the first use.
+---
+ NOTES.md        |  5 ++++-
+ project/webui.c | 24 +++++++++++++++++-------
+ 2 files changed, 21 insertions(+), 8 deletions(-)
+
+diff --git a/NOTES.md b/NOTES.md
+index cf29f55..ef07950 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -63,7 +63,10 @@ Taixin TXW8301 (TXW4002A, C-SKY CK803) HaLow wireless-bridge (WNB) firmware SDK
+ - Status on hardware: system heap ~8 KB free of 60 KB when idle; after a Device log session it stayed at ~1.5 KB. Packet buffers (SKB pool) 86.8 of 96.5 KB free, so the SKB pool has room to give.
+ - Split (`sys_config.h`): `SYS_HEAP_SIZE` 60 KB (`#ifndef`, can be overridden in `project_config.h`), `WIFI_RX_BUFF_SIZE` 64 KB, SKB pool = the rest up to `__heap_end` 0x200b0000 (`skbpool_init` in `main.c`). Moving heap from the SKB pool is the likely fix, but the boot failures (see Parked ideas) may come from a minimum SKB pool size (~98 KB), so test e.g. `SYS_HEAP_SIZE (64*1024)` on its own and watch boot.
+ - Ruled out in `webui.c`: request/reply buffers are freed on every path; the log tail uses a static ring. lwIP PCBs come from static memp pools. `sys_dbginfo_print`/`AT+SYSDBG heap 1` print from the stack.
+-- Remaining suspects: `g_at_buf` (2 KB, `WEBUI_AT_BUF`) is allocated on the first web AT command and never freed, by design so far; lwIP send data (`TCP_SND_BUF` 4×1460, from the heap via `MEM_LIBC_MALLOC=1`) held by connections still retransmitting after 1 s polling over WiFi; allocations in the closed libs. Next step: check whether heap recovers after a few idle minutes, and capture one `AT+SYSDBG heap 1` dump through the Device log (it lists allocations by function and line).
++- Remaining suspects: lwIP send data (`TCP_SND_BUF` 4×1460, from the heap via `MEM_LIBC_MALLOC=1`) held by connections still retransmitting after 1 s polling over WiFi; allocations in the closed libs.
++- `AT+SYSDBG=heap,1` dump, 2026-12-01 (AP, no station, after the boot log and a web AT command): 4,172 bytes free of 61,440 in 8 free regions, the largest 3,676. Of the drop from ~8 KB, ~4 KB was ours: the boot log (`g_boot`, 2 KB, kept for good) and the web AT reply buffer (`g_at_buf`, 2 KB), which was allocated on first use and never freed. The dump lists only the free regions, not who holds the rest; per-caller tracking needs a `MEM_TRACE` build (`malloc_init` in `system.c`).
++- `g_at_buf` is now allocated per command and freed after the reply. The output callback copies with interrupts disabled and drops text when `g_at_buf` is NULL; `webui_cmd_atcmd` detaches it under the same lock before `os_free`, so late output from the atcmd task cannot write into freed memory. Untested on hardware.
++- Not done (2026-12-01): move `g_boot` out of the heap to a reserved 2 KB at the top of SRAM, shrinking the SKB pool from ~97 to ~95 KB (pool was 87% free). It would give back another 2 KB; risk is the unproven minimum-SKB-pool theory above.
+ 
+ ## Settings storage and the boot check
+ 
+diff --git a/project/webui.c b/project/webui.c
+index 5a7c3a8..8bcba6e 100644
+--- a/project/webui.c
++++ b/project/webui.c
+@@ -1564,9 +1564,11 @@ static int32 webui_is_get(const char *body)
+  * Same pattern as the UART/netAT front ends in libatcmd: atcmd_output_hdl()
+  * routes atcmd_printf() output to us, atcmd_recv() runs the command (most
+  * commands run later in the atcmd work queue). Output printed with os_printf()
+- * goes to the UART log, not here. The reply buffer is allocated on first use
+- * and never freed, because an output callback may still be running in another
+- * task when we stop waiting.
++ * goes to the UART log, not here. The reply buffer is allocated per command and
++ * freed after the reply (2 KB of a tight heap). An output callback may still run
++ * in another task after we stop waiting: it copies with interrupts disabled and
++ * drops the text when g_at_buf is NULL, and we detach g_at_buf under the same
++ * lock before freeing it.
+  */
+ #define WEBUI_AT_BUF      2048
+ #define WEBUI_AT_WAIT_MS  4000
+@@ -1582,7 +1584,7 @@ static void webui_at_out(void *priv, uint8 *data, int32 len)
+     if (len > room) {
+         len = room;
+     }
+-    if (len > 0) {
++    if (len > 0 && g_at_buf) {                   /* NULL: late output after the reply */
+         os_memcpy(g_at_buf + g_at_len, data, len);
+         g_at_len += len;
+         g_at_buf[g_at_len] = 0;
+@@ -1598,6 +1600,7 @@ static void webui_cmd_atcmd(int32 s, char *cmd)
+     static const char fwupg_msg[] = "AT+FWUPG uses XMODEM on the UART; use the Firmware page instead.\r\nERROR\r\n";
+     uint32 start, done_at = 0, flag;
+     int32 len = os_strlen(cmd);
++    char *buf;
+ 
+     if (len < 2 || webui_lc(cmd[0]) != 'a' || webui_lc(cmd[1]) != 't') {
+         webui_respond_code(s, 400);
+@@ -1608,13 +1611,15 @@ static void webui_cmd_atcmd(int32 s, char *cmd)
+         webui_respond(s, 200, "text/plain", NULL, fwupg_msg, sizeof(fwupg_msg) - 1);
+         return;
+     }
+-    if (g_at_buf == NULL && (g_at_buf = os_malloc(WEBUI_AT_BUF)) == NULL) {
++    buf = os_malloc(WEBUI_AT_BUF);
++    if (buf == NULL) {
+         webui_respond_code(s, 500);
+         return;
+     }
++    buf[0] = 0;
+     flag = disable_irq();
++    g_at_buf = buf;
+     g_at_len = 0;
+-    g_at_buf[0] = 0;
+     g_at_done = 0;
+     enable_irq(flag);
+ 
+@@ -1633,7 +1638,12 @@ static void webui_cmd_atcmd(int32 s, char *cmd)
+         os_sleep_ms(20);
+     }
+     atcmd_output_hdl(NULL, NULL);                /* back to the UART, like libatcmd does */
+-    webui_respond(s, 200, "text/plain", NULL, g_at_buf, g_at_len);
++    flag = disable_irq();
++    g_at_buf = NULL;                             /* late output is dropped from here on */
++    len = g_at_len;
++    enable_irq(flag);
++    webui_respond(s, 200, "text/plain", NULL, buf, len);
++    os_free(buf);
+ }
+ 
+ #if !SYS_APP_NETLOG
