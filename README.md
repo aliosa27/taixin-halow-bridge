@@ -116,13 +116,17 @@ Stock Taixin firmware runs two UDP broadcast services for Taixin's PC tools: **N
 - **Security:** open or WPA-PSK (plus WPA3-SAE/OWE when the firmware supports them), with a passphrase or a raw 64-hex-digit PSK.
 - **Pairing:** the same as holding the pair button. Start it here and on the other device; the station takes the access point's SSID and key. It stops after 60 seconds.
 
+![WiFi page, role pin ignored](docs/screenshots/wifi-role-pin.png)
+
+With the role pin ignored, all four modes can be picked, and saving a new mode or role pin setting warns that the device reboots.
+
 ### Radio
 
 ![Radio page](docs/screenshots/radio.png)
 
 - Pick the **region** (US 902–928 MHz, EU 863–868 MHz, China 760–784 MHz, or a custom list) and the **bandwidth**. The channel list follows the 802.11ah channel plan, limited to the module's tuning range. Set the same region and bandwidth on both ends; a station only searches the listed channels.
 - Beacon interval, DTIM period and BSS max idle.
-- **Range and power** (newer than this screenshot):
+- **Range and power:**
   - **TX power:** 1–20 dBm.
   - **Power boost:** off, on (the default), 22 dBm only, or 25 dBm only.
   - **Extra ACK timeout:** 0–1000 µs, for links longer than about 1 km. The distance slider fills in the value for you.
@@ -145,7 +149,7 @@ With a static address, you set the IP, netmask and gateway, and you can run the 
 - Reboot, or reset to factory defaults.
 - **Device name** (up to 7 characters, with a counter), and a preview of the **network host name** sent to your DHCP server.
 - MAC address and login password.
-- **Serial passthrough** (newer than this screenshot): on/off and baud rate (9600–230400). Data on the debug UART (UART1, the console pins) is broadcast over HaLow to every device with passthrough on, and their data comes out of this device's UART. While it is on, the UART carries no log and no AT commands; use the Debug page. Changing it reboots.
+- **Serial passthrough:** on/off and baud rate (9600–230400). Data on the debug UART (UART1, the console pins) is broadcast over HaLow to every device with passthrough on, and their data comes out of this device's UART. While it is on, the UART carries no log and no AT commands; use the Debug page. Changing it reboots.
 
 ### Firmware
 
@@ -159,10 +163,14 @@ Upload a `.bin` to upgrade, as described under [Later upgrades](#later-upgrades-
 
 - **AT console:** runs AT commands exactly as on the UART, with history (↑/↓) and quick buttons for common queries. Commands that change or erase settings run too, and they bypass the web UI's checks.
 - **Device log:** a live view of the device's log output (what the UART prints), with Start/Stop, Clear and Save to a file. The device keeps the last 1 KB, so keep the page open to follow it. Capture stops on its own 30 seconds after the page stops polling.
-- **Boot log** (newer than this screenshot): the log from the first 30 seconds after power-up (the first 2 KB), kept until the next reboot, with Refresh and Save. With serial passthrough on, this is where the boot messages go.
+- **Boot log:** the log from the first 30 seconds after power-up (the first 2 KB), kept until the next reboot, with Refresh and Save. With serial passthrough on, this is where the boot messages go.
 - Some commands print to the device log rather than replying in the console. The log above shows the radio status the firmware prints (signal, MCS, EVM, chip temperature).
 
+![Debug page, boot log](docs/screenshots/debug-bootlog.png)
+
 ### About
+
+![About page](docs/screenshots/about.png)
 
 Source links (this firmware, the vendor SDK and web UI), the Taixin SDK version and SVN revision the running image was built from, the releases page for new firmware, and where to report an issue.
 
