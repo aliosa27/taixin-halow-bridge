@@ -12,6 +12,9 @@
     "wifiModeSTA": "Station",
     "wifiModeAPSTA": "Repeater",
     "wifiModeWNBAP": "WNB Access Point",
-    "wifiModeWNBSTA": "WNB Station"
+    "wifiModeWNBSTA": "WNB Station",
+    "wifiModeWNBAPSTA": "WNB Repeater",
+    "wifiModeRepWNBUp": "Repeater (WNB upstream, standard hotspot)",
+    "wifiModeRepWNBHotspot": "Repeater (standard upstream, WNB hotspot)"
   }
 }

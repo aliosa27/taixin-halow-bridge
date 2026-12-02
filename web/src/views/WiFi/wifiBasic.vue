@@ -21,7 +21,7 @@
   const dashboardStore = useDashboardStore();
 
   const wifiBasicSettingsData =
-  ['wifi_mode', 'wifi_wnb', 'wifi_keymgmt', 'wifi_ssid', 'wifi_passwd', 'wifi_r_ssid', 'wifi_r_keymgmt', 'wifi_r_passwd', 'wifi_ap_hide',
+  ['wifi_mode', 'wifi_wnb', 'wifi_r_wnb', 'wifi_keymgmt', 'wifi_ssid', 'wifi_passwd', 'wifi_r_ssid', 'wifi_r_keymgmt', 'wifi_r_passwd', 'wifi_ap_hide',
    'role_src', 'role_pin'] as const;
 
   export type wifiBasicSettings = {
@@ -168,13 +168,22 @@
     { id: 'wnbap', mode: WIFI_MODE.AP, wnb: '1' },
     { id: 'sta', mode: WIFI_MODE.STA, wnb: '0' },
     { id: 'wnbsta', mode: WIFI_MODE.STA, wnb: '1' },
-    { id: 'apsta', mode: WIFI_MODE.APSTA, wnb: '0' }
+    { id: 'apsta', mode: WIFI_MODE.APSTA, wnb: '0' },
+    { id: 'wnbrep', mode: WIFI_MODE.APSTA, wnb: '1' }
   ];
 
   function modeIdOf(mode: string, wnb: string): string {
-    if (mode === WIFI_MODE.APSTA) return 'apsta';
+    if (mode === WIFI_MODE.APSTA) return wnb === '1' ? 'wnbrep' : 'apsta';
     return (wnb === '1' ? 'wnb' : '') + (mode === WIFI_MODE.AP ? 'ap' : 'sta');
   }
+
+  // Repeater hotspot type (firmware extension, repeater builds only)
+  const hasRWnb = computed(() => {
+    const v = settingReactive.value.wifi_r_wnb;
+    return v !== undefined && v !== '';
+  });
+  const rWnbChanged = computed(() => settingReactive.value.wifi_mode === WIFI_MODE.APSTA && hasRWnb.value &&
+    settingReactive.value.wifi_r_wnb !== formDataStore.dataStore.wifiBasic?.wifi_r_wnb);
 
   const savedMode = computed(() => {
     const saved = formDataStore.dataStore.wifiBasic;
@@ -191,6 +200,10 @@
       settingReactive.value.wifi_mode = d.mode;
       if (settingReactive.value.wifi_wnb !== undefined && settingReactive.value.wifi_wnb !== '')
         settingReactive.value.wifi_wnb = d.wnb;
+      // Picking a tile resets the repeater hotspot to the tile's type; the repeater
+      // section can then mix them (firmware apwnbsta / wnbapsta).
+      if (hasRWnb.value)
+        settingReactive.value.wifi_r_wnb = d.wnb;
       modeChange();
     }
   });
@@ -205,10 +218,12 @@
 
   const savedRole = computed(() => formDataStore.dataStore.wifiBasic?.role_src);
 
-  // Whether the pin picks the side: as at this boot, or after saving a changed role setting.
+  // Whether the pin picks the AP/STA side after the next boot. Worked out from the setting and the
+  // pin rather than taken from this boot (fixWiFiMode): in Repeater the firmware ignores the pin, so
+  // fixWiFiMode is 0 there, but leaving Repeater for AP or STA hands the side back to the pin.
   const pinDecides = computed(() => {
     const src = settingReactive.value.role_src;
-    if (!hasRolePin.value || src === savedRole.value) return dashboardStore.deviceConfig.fixWiFiMode;
+    if (!hasRolePin.value) return dashboardStore.deviceConfig.fixWiFiMode;
     return src === ROLE_SRC.PIN || (src === ROLE_SRC.AUTO && settingReactive.value.role_pin !== '2');
   });
 
@@ -228,7 +243,7 @@
     const side = hasRolePin.value ? pinSide.value : formDataStore.dataStore.wifiBasic?.wifi_mode;
     return modeDefs.filter((d) => {
       if (d.wnb === '1' && !cfg.wnbEn) return false;
-      if (d.mode === WIFI_MODE.APSTA) return !cfg.noAPSTAmode && !pinDecides.value;
+      if (d.mode === WIFI_MODE.APSTA) return !cfg.noAPSTAmode;   // the firmware ignores the role pin in Repeater
       if (pinDecides.value) return d.mode === side;   // role pin decides the side
       return true;
     });
@@ -353,7 +368,7 @@
         <p class="note">{{t('compatNote')}}</p>
         </template>
         <p class="note" v-if="pinDecides">{{t('pinNote')}}</p>
-        <p class="note warn" v-if="(savedMode && curMode !== savedMode) || (savedRole && settingReactive.role_src !== savedRole)">{{t('rebootNote')}}</p>
+        <p class="note warn" v-if="(savedMode && curMode !== savedMode) || rWnbChanged || (savedRole && settingReactive.role_src !== savedRole)">{{t('rebootNote')}}</p>
       </fieldset>
       <fieldset>
         <legend>{{configLabel}}</legend>
@@ -400,6 +415,13 @@
       </fieldset>
       <fieldset v-if="settingReactive.wifi_mode === WIFI_MODE.APSTA">
         <legend>{{t('repeaterCfg')}}</legend>
+        <div class="ctrl-group" v-if="hasRWnb && dashboardStore.deviceConfig.wnbEn">
+          <label for="rwnb">{{t('rType')}}</label>
+          <select id="rwnb" v-model="settingReactive.wifi_r_wnb">
+            <option value="0">{{t('rTypeStd')}}</option>
+            <option value="1">{{t('rTypeWnb')}}</option>
+          </select>
+        </div>
         <div class="ctrl-group">
           <label for="rssid">SSID</label>
           <input type="text" id="rssid" v-model.trim="settingReactive.wifi_r_ssid" />
@@ -467,7 +489,11 @@
       "help_sta": "802.11ah client. Joins the access point below and bridges this device's Ethernet port onto that network. Works with Taixin access points on 2.x firmware.",
       "help_wnbsta": "Client using Taixin's WNB bridge protocol. Connects to a bridge in WNB Access Point mode, including devices on legacy 1.6x firmware, and can roam between WNB access points.",
       "help_apsta": "Joins an upstream access point and re-broadcasts it as a second access point to extend range.",
-      "pinNote": "The access point / station side is set by the role pin (PA_8) at power-up, so only the protocol type can be changed here.",
+      "help_wnbrep": "Joins a WNB access point and re-broadcasts it as a second WNB access point.",
+      "rType": "Hotspot type",
+      "rTypeStd": "Standard 802.11ah",
+      "rTypeWnb": "WNB",
+      "pinNote": "The access point / station side is set by the role pin (PA_8) at power-up. Here you can change the protocol type, or switch to or from Repeater, which ignores the pin.",
       "roleSrc": "Role pin",
       "roleSrcPin": "Use the pin",
       "roleSrcSaved": "Ignore the pin",

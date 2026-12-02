@@ -1,0 +1,21 @@
+From bfd4d90b32964e876f88d984895d28498061a599 Mon Sep 17 00:00:00 2001
+From: aliosa27 <aliosa27@aliosa27.me>
+Date: Mon, 30 Nov 2026 21:08:29 -0800
+Subject: [PATCH 45/46] NOTES.md: repeater network loop seen on hardware (open)
+
+---
+ NOTES.md | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/NOTES.md b/NOTES.md
+index 61d34e3..fc84113 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -162,6 +162,7 @@ Changes needed to turn it on:
+ - **SRAM.** The flag costs ~1.9 KB as the vendor wrote it. ~1 KB of that is `AT+R_SSID`/`AT+R_KEY`/`AT+R_PSK`, now behind `SYS_ATCMD_REPEATER` (0). On 43933 the rest was paid for by an `SYS_ATCMD_QA` flag. Since 47054 those commands come under `SYS_ATCMD_FACTORY` (see SDK 47054), so the repeater adds ~0.9 KB: scripted link 0x2007899c against 0x20078628 for `bridge` (CDK about 0x20078958). That is still below the 43933 build that booted (0x20079094). Check `project.map`.
+ - **Web UI.** Repeater was hidden whenever the role pin is fitted (`fixWiFiMode`). It is now offered whenever the firmware has it. With the pin fitted, a saved Repeater device offers all modes, and the pin picks the side again after a switch back to AP/STA. The vendor's `menu.vue` still hides LAN / IP for pin + repeater.
+ - **WNB repeater (2026-11-30, untested).** The firmware has four repeater modes (`AT+MODE`): `apsta`, `wnbapwnbsta`, `apwnbsta` (WNB upstream, standard hotspot) and `wnbapsta` (standard upstream, WNB hotspot). The web UI used to save only `apsta` and read every repeater mode back as plain Repeater. Now `wifi_wnb` is the upstream link's type for a repeater, and the new key `wifi_r_wnb` is the hotspot's type. `webui_set_value` only records the three parts (side, `wifi_wnb`, `wifi_r_wnb`); `webui_set_finalize` builds the mode, so key order does not matter. The WiFi page has Repeater and WNB Repeater tiles and a "Hotspot type" select for the mixed modes. Scripted link 0x20078fd4 (page 59,160 bytes gzip): 192 bytes below the highest known-good build (0x20079094).
++- **Open issue: network loop (2026-11-30).** On hardware the repeater joined the main network and then looped it (a broadcast storm), with only a laptop on its Ethernet port, so no second cabled path. Not yet diagnosed. Leads: (1) the hotspot is started on connect without a channel (`events.c`, `SYSEVT_WIFI_CONNECTTED`), keeping the one `wificfg_flush` set at boot, which may differ from the upstream link's; (2) the web UI pre-fills the hotspot SSID and password from the upstream ones, so the hotspot can look like the main AP; (3) bridging between the STA, AP and Ethernet interfaces inside the closed umac (4-address mode, `use4addr` 1). Next step: UART log while it loops. Two smaller vendor quirks: on disconnect the repeater sets `w0` to the saved static address even with the DHCP client on, and with `roam_start` set a reconnect that already holds a lease `break`s out before the hotspot restart.
+ 
+ Rebased onto 47054 on 2026-11-30 (old branch: `repeater-43933`). Rebased again on 2026-11-30 onto the role pin override and the About SDK version (old branch: `repeater-47054-pre-role`): scripted link 0x20078e58, page 58,868 bytes gzip. With the pin deciding, the WiFi page now always offers Repeater, and offers only the pin's side for AP/STA. Not yet tested on hardware: any of it, including the config migration on upgrade.
+ 

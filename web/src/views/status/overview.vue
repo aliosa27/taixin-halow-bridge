@@ -26,7 +26,7 @@
 
   const pollData = ['s_ipaddr', 's_netmask', 's_gw_ip', 'uptime', 'fwver', 'buildtime', 'mac_addr', 'dhcp_name',
     'heap_free', 'heap_total', 'skb_free', 'skb_total', 'fw_size', 'fw_max', 'eth_state',
-    'dhcpc_en', 'wifi_mode', 'wifi_wnb', 'wifi_ssid', 'wifi_r_ssid', 'wifi_keymgmt'] as const;
+    'dhcpc_en', 'wifi_mode', 'wifi_wnb', 'wifi_r_wnb', 'wifi_ssid', 'wifi_r_ssid', 'wifi_keymgmt'] as const;
 
   type poll = {
     [key in typeof pollData[number]]: string
@@ -94,7 +94,7 @@
   });
 
   const wifiOpmode = computed(() => {
-    const key = wifiModeKey(statusPoll.wifi_mode, statusPoll.wifi_wnb);
+    const key = wifiModeKey(statusPoll.wifi_mode, statusPoll.wifi_wnb, statusPoll.wifi_r_wnb);
     return key ? tg(key) : '';
   });
 

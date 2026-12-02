@@ -26,14 +26,18 @@ export const enum WIFI_MODE {
 
 /**
  * Global i18n key for the operating mode name. wnb is the firmware's
- * 'wifi_wnb' setting ('1' = WNB flavour of AP/STA).
+ * 'wifi_wnb' setting ('1' = WNB flavour of AP/STA). For a repeater, wnb is the upstream link and
+ * rwnb the hotspot.
  */
-export function wifiModeKey(mode: string, wnb?: string): string {
+export function wifiModeKey(mode: string, wnb?: string, rwnb?: string): string {
   const w = wnb === '1' ? 'WNB' : '';
   switch (mode) {
   case WIFI_MODE.AP: return 'wifiMode' + w + 'AP';
   case WIFI_MODE.STA: return 'wifiMode' + w + 'STA';
-  case WIFI_MODE.APSTA: return 'wifiModeAPSTA';
+  case WIFI_MODE.APSTA:
+    if (rwnb !== undefined && rwnb !== '' && rwnb !== (wnb || '0'))
+      return wnb === '1' ? 'wifiModeRepWNBUp' : 'wifiModeRepWNBHotspot';
+    return 'wifiMode' + w + 'APSTA';
   }
   return '';
 }

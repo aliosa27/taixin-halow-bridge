@@ -1,7 +1,7 @@
 From f38ac042f86aead35cbbc33dc55a14f53247fad5 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Fri, 20 Nov 2026 17:40:51 -0800
-Subject: [PATCH 21/42] Debug page device log in place of netlog (NETLOG and
+Subject: [PATCH 21/46] Debug page device log in place of netlog (NETLOG and
  NETAT off); clearer confirmation wording
 
 ---

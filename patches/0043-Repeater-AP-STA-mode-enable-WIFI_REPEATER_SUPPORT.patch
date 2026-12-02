@@ -1,0 +1,140 @@
+From dfcb012683507b6fd6f290d211b11afaad5a5945 Mon Sep 17 00:00:00 2001
+From: aliosa27 <aliosa27@aliosa27.me>
+Date: Mon, 30 Nov 2026 09:03:05 -0800
+Subject: [PATCH 43/46] Repeater (AP+STA) mode: enable WIFI_REPEATER_SUPPORT
+
+r_* fields moved to the end of struct sys_config so older saved configs
+still load (sys_cfg_load reads them at the old size). AT+R_* behind
+SYS_ATCMD_REPEATER (0) to pay for the SRAM; the AT+QA_* commands are
+already off with SYS_ATCMD_FACTORY. Web UI offers Repeater with the role
+pin fitted. Untested.
+---
+ NOTES.md                 | 20 +++++++++++++++++++-
+ project/atcmd.c          |  2 +-
+ project/main.c           | 11 +++++++++++
+ project/project_config.h |  3 ++-
+ project/syscfg.h         | 17 ++++++++++-------
+ 5 files changed, 43 insertions(+), 10 deletions(-)
+
+diff --git a/NOTES.md b/NOTES.md
+index 7fd6408..7b5d189 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -57,7 +57,7 @@ Taixin TXW8301 (TXW4002A, C-SKY CK803) HaLow wireless-bridge (WNB) firmware SDK
+   - `wifi_chan_list` is writable (each entry checked with `sysctrl_freq_type_match`).
+   - `module_type` (read-only) filters the regions to the module's tuning range. The ranges, disassembled from `sysctrl_freq_type_match`: 750M 730–830, 810M 790–830, 850M 840–860, 860M 830–890, 900M 830–930 MHz.
+   - A station only searches the listed frequencies.
+-- WiFi modes: `WIFI_WNBAP_SUPPORT` and `WIFI_WNBSTA_SUPPORT` are 1 in `project_config.h`. WNB is Taixin's own bridge protocol; a WNB AP only accepts WNB stations, and the WNB STA has roaming enabled. The UI sends the side as `wifi_mode` (1 STA, 2 AP, 3 repeater) and the type as `wifi_wnb` (0 standard, 1 WNB), a firmware extension. `webui.c` merges the two (`webui_mode_make`). A saved mode change reboots the device, because the interfaces, ACS, the DHCP server and the role pin are only set up at boot. `device_cfg` has a 10th field, `wnbEn`. Extensions to the vendor replies: `conn_state` adds tx MCS, rx MCS (station side, towards the AP; -1 otherwise), `bss_bw`, tx KiB, rx KiB and the number of associated stations (AP side; -1 on a station, shown on Status → Wireless); each `stalist` entry adds tx MCS, rx MCS, `bss_bw`, tx KiB and rx KiB (`ieee80211_conf_get_stainfo`, `webui_peer_info`). The umac fills `tx_bytes`/`rx_bytes`, but they do not count bridged traffic: after about 5 GB through a link, a peer showed TX 2.8 MB and RX 29.8 MB (2026-12-02). They probably count only frames to and from the device itself (web UI, DHCP); not yet confirmed with a known transfer. The Ethernet byte counters in `eth_state` are the ones to use for link traffic. The UI converts MCS 0–10 + bandwidth to a PHY rate (`linkRateText` in `halowPlan.ts`, 1 SS, long GI) and shows only the RX rate. The TX MCS always reads 0 on hardware: the closed lmac does not implement `LMAC_IOCTL_GET_STA_TX_MCS` (it falls through to the default case of the `lmac_get_cfg` jump table), so no per-station TX rate is available. An unexpected RX value is shown as a raw `MCS n`. Repeater needs `WIFI_REPEATER_SUPPORT=1`, which changes `struct sys_config`, so all upgraded devices reset to defaults. It is not enabled.
++- WiFi modes: `WIFI_WNBAP_SUPPORT` and `WIFI_WNBSTA_SUPPORT` are 1 in `project_config.h`. WNB is Taixin's own bridge protocol; a WNB AP only accepts WNB stations, and the WNB STA has roaming enabled. The UI sends the side as `wifi_mode` (1 STA, 2 AP, 3 repeater) and the type as `wifi_wnb` (0 standard, 1 WNB), a firmware extension. `webui.c` merges the two (`webui_mode_make`). A saved mode change reboots the device, because the interfaces, ACS, the DHCP server and the role pin are only set up at boot. `device_cfg` has a 10th field, `wnbEn`. Extensions to the vendor replies: `conn_state` adds tx MCS, rx MCS (station side, towards the AP; -1 otherwise), `bss_bw`, tx KiB, rx KiB and the number of associated stations (AP side; -1 on a station, shown on Status → Wireless); each `stalist` entry adds tx MCS, rx MCS, `bss_bw`, tx KiB and rx KiB (`ieee80211_conf_get_stainfo`, `webui_peer_info`). The umac fills `tx_bytes`/`rx_bytes`, but they do not count bridged traffic: after about 5 GB through a link, a peer showed TX 2.8 MB and RX 29.8 MB (2026-12-02). They probably count only frames to and from the device itself (web UI, DHCP); not yet confirmed with a known transfer. The Ethernet byte counters in `eth_state` are the ones to use for link traffic. The UI converts MCS 0–10 + bandwidth to a PHY rate (`linkRateText` in `halowPlan.ts`, 1 SS, long GI) and shows only the RX rate. The TX MCS always reads 0 on hardware: the closed lmac does not implement `LMAC_IOCTL_GET_STA_TX_MCS` (it falls through to the default case of the `lmac_get_cfg` jump table), so no per-station TX rate is available. An unexpected RX value is shown as a raw `MCS n`. Repeater (`AP_STA`) is enabled; see Repeater below.
+ 
+ ## Heap (open, 2026-11-20)
+ 
+@@ -146,6 +146,24 @@ On some boards the role pin (`WNB_ROLEKEY_IO`, PA_8) is internal or missing. Pul
+ - **Auto caveat.** A board whose switch only connects the pin to 3.3 V, and leaves it open for station, reads "not connected" in the station position. Auto then uses the saved mode instead of station. Use "the pin" on such boards.
+ - **Size.** Scripted link 0x20078a58, against 0x20078628 for `bridge` (+1,072 bytes; the page is 58,711 bytes gzip, +444).
+ 
++## Repeater (2026-11-23)
++
++`WIFI_REPEATER_SUPPORT` is 1. The vendor code was all there behind the flag (`syscfg.c`, `events.c`, `webui.c`, `sdk/lib/common/atcmd.c`). How it runs (`WIFI_MODE_AP_STA`, standard 802.11ah only; the UI's Repeater is mode 3):
++
++- Only the STA interface starts, with `ssid`/`psk`.
++- On `SYSEVT_WIFI_CONNECTTED`, the AP interface starts with `r_ssid`/`r_psk`/`r_key_mgmt`.
++- On disconnect, the AP stops and `w0` goes back to the saved address.
++- With `cfg_init` 0 (never configured; the web UI sets it on any save), the AP starts instead, so the device can be reached.
++- The role pin is ignored: `sys_role_key_init` only remaps the single-interface modes. With the role pin override, `sys_role_pin_used` stays 0 in Repeater, so the reboot watcher is off and the web UI offers every mode.
++
++Changes needed to turn it on:
++
++- **Config layout.** The `r_*` fields moved from the middle of `struct sys_config` to the end, led by `r_key_mgmt` (a `uint32`). They start at exactly the old `sizeof`, so no other field moves. When the full-size read fails, `sys_cfg_load` reads the config at the old size (`offsetof(struct sys_config, r_key_mgmt)`), clears the `r_*` fields and saves. The point is that an upgrade keeps its settings. This assumes `syscfg_read` validates against the size it is given (header size + CRC), which the layout notes above suggest. If the assumption is wrong, the device falls back to defaults, as the vendor warned. Downgrading to a build without repeater reads a size mismatch and takes defaults.
++- **SRAM.** The flag costs ~1.9 KB as the vendor wrote it. ~1 KB of that is `AT+R_SSID`/`AT+R_KEY`/`AT+R_PSK`, now behind `SYS_ATCMD_REPEATER` (0). On 43933 the rest was paid for by an `SYS_ATCMD_QA` flag. Since 47054 those commands come under `SYS_ATCMD_FACTORY` (see SDK 47054), so the repeater adds ~0.9 KB: scripted link 0x2007899c against 0x20078628 for `bridge` (CDK about 0x20078958). That is still below the 43933 build that booted (0x20079094). Check `project.map`.
++- **Web UI.** Repeater was hidden whenever the role pin is fitted (`fixWiFiMode`). It is now offered whenever the firmware has it. With the pin fitted, a saved Repeater device offers all modes, and the pin picks the side again after a switch back to AP/STA. The vendor's `menu.vue` still hides LAN / IP for pin + repeater.
++
++Rebased onto 47054 on 2026-11-30 (old branch: `repeater-43933`). Rebased again on 2026-11-30 onto the role pin override and the About SDK version (old branch: `repeater-47054-pre-role`): scripted link 0x20078e58, page 58,868 bytes gzip. With the pin deciding, the WiFi page now always offers Repeater, and offers only the pin's side for AP/STA. Not yet tested on hardware: any of it, including the config migration on upgrade.
++
+ ## UART AT input (2026-11-22)
+ 
+ `sys_atcmd_init` (`project/atcmd.c`) no longer calls libatcmd's `atcmd_uart_init`. That front end passes each burst of input that ends in a 5-tick gap to `atcmd_recv()` as one command, with no echo. A terminal sends each key as it is typed, so every key became its own one-letter "command" and nothing ran. Only tools that send a whole line at once worked; the stock firmware behaves the same.
+diff --git a/project/atcmd.c b/project/atcmd.c
+index ca2c1e9..e42f6c4 100644
+--- a/project/atcmd.c
++++ b/project/atcmd.c
+@@ -190,7 +190,7 @@ static const struct hgic_atcmd static_atcmds[] = {
+ #if SYS_ATCMD_NETTEST && SYS_NETWORK_SUPPORT
+     { "AT+IPERF2", sys_atcmd_iperf2},
+ #endif
+-#if WIFI_REPEATER_SUPPORT
++#if WIFI_REPEATER_SUPPORT && SYS_ATCMD_REPEATER
+     { "AT+R_SSID", sys_wifi_atcmd_set_rssid },
+     { "AT+R_KEY", sys_wifi_atcmd_set_rkey },
+     { "AT+R_PSK", sys_wifi_atcmd_set_rpsk },
+diff --git a/project/main.c b/project/main.c
+index 788cd04..0cd9e01 100644
+--- a/project/main.c
++++ b/project/main.c
+@@ -66,6 +66,17 @@ __init static void sys_cfg_load(void)
+     if (syscfg_init("syscfg", &sys_cfgs, sizeof(sys_cfgs)) == RET_OK) {
+         return;
+     }
++#if WIFI_REPEATER_SUPPORT
++    /* Saved by a build without the repeater fields (the tail of struct sys_config):
++       keep it and add them empty, instead of resetting to defaults. */
++    if (syscfg_read("syscfg", &sys_cfgs, offsetof(struct sys_config, r_key_mgmt)) == RET_OK) {
++        os_memset(&sys_cfgs.r_key_mgmt, 0, sizeof(sys_cfgs) - offsetof(struct sys_config, r_key_mgmt));
++        sys_cfgs.r_key_mgmt = WPA_KEY_MGMT_PSK;
++        os_printf("syscfg: added repeater fields\r\n");
++        syscfg_save();
++        return;
++    }
++#endif
+ 
+     os_printf("use default params.\r\n");
+     syscfg_set_default_val();
+diff --git a/project/project_config.h b/project/project_config.h
+index 0e42d8e..857fac4 100644
+--- a/project/project_config.h
++++ b/project/project_config.h
+@@ -15,7 +15,8 @@
+ #define SYS_ATCMD_FACTORY   0       //=1, factory QA/SMT and RF lab test AT commands (AT+QA_*, AT+TX_CW, AT+TX_START, ...; ~5.4 KB)
+ #define SYS_ATCMD_LMACDBG   0       //=1, all radio (lmac) test-mode AT commands (AT+CCA_*, AT+OBSS_*, AT+REG_RD, ...; ~17 KB). Built in either way: AT+TXPOWER, AT+TX_MCS, AT+ACK_TO, AT+MAC_ADDR, AT+STA_INFO, AT+T_SENSOR, AT+TX_PKTS, AT+RX_PKTS, AT+TX_FAIL, AT+RX_ERR
+ 
+-#define WIFI_REPEATER_SUPPORT 0  //=0不支持中继；如果=1支持中继，参数区会发生变化，升级固件要恢复出厂
++#define WIFI_REPEATER_SUPPORT 1  //=1, repeater (AP+STA) mode; its fields are at the end of sys_config, so older saved configs still load
++#define SYS_ATCMD_REPEATER  0       //=1, AT+R_SSID/R_KEY/R_PSK (~1 KB); the web UI sets the repeater hotspot
+ 
+ #define WIFI_PSALIVE_SUPPORT 0   //=1, psmode2 server keep-alive for sleeping stations (~3.7 KB); off to make room for SYS_APP_UART_P2P
+ //#define SKB_TRACE
+diff --git a/project/syscfg.h b/project/syscfg.h
+index e8799f0..638fda4 100644
+--- a/project/syscfg.h
++++ b/project/syscfg.h
+@@ -70,13 +70,6 @@ struct sys_config {
+     uint32 dhcpd_startip, dhcpd_endip, dhcpd_lease_time;
+     uint8  devname[8];
+ 
+-#if WIFI_REPEATER_SUPPORT
+-    uint8  r_ssid[SSID_MAX_LEN+1];
+-    uint8  r_psk[32];
+-    char   r_passwd[PASSWD_MAX_LEN+1];
+-    uint32 r_key_mgmt;
+-#endif
+-
+     uint8 psmode;
+     uint32 auto_sleep_time;
+     uint16 heartbeat_int;
+@@ -97,6 +90,16 @@ struct sys_config {
+     uint8  roam_rssi_diff, roam_rssi_int;
+ 
+     uint8  wkup_io: 7, wkio_edge: 1;
++
++#if WIFI_REPEATER_SUPPORT
++    /* Repeater hotspot (the AP side of AP+STA). Kept last and led by a uint32, so it
++       starts exactly at the size of the struct without it: a config saved by a build
++       without repeater support still loads (sys_cfg_load, main.c). */
++    uint32 r_key_mgmt;
++    uint8  r_ssid[SSID_MAX_LEN+1];
++    uint8  r_psk[32];
++    char   r_passwd[PASSWD_MAX_LEN+1];
++#endif
+ };
+ 
+ extern struct sys_config sys_cfgs;

@@ -1,0 +1,174 @@
+From 4ffce50e4133209e415b7ef9be42c646753d7b2a Mon Sep 17 00:00:00 2001
+From: aliosa27 <aliosa27@aliosa27.me>
+Date: Mon, 30 Nov 2026 20:31:05 -0800
+Subject: [PATCH 44/46] Web UI: WNB repeater and mixed repeater modes
+ (wifi_r_wnb)
+
+The firmware has four repeater modes; the web UI only saved apsta and read
+all of them back as plain Repeater. wifi_wnb is now the upstream link's type
+for a repeater and wifi_r_wnb the hotspot's. The mode is built from the parts
+in webui_set_finalize, so the key order does not matter. Untested.
+---
+ NOTES.md        |  1 +
+ project/webui.c | 94 +++++++++++++++++++++++++++++++------------------
+ 2 files changed, 60 insertions(+), 35 deletions(-)
+
+diff --git a/NOTES.md b/NOTES.md
+index 7b5d189..61d34e3 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -161,6 +161,7 @@ Changes needed to turn it on:
+ - **Config layout.** The `r_*` fields moved from the middle of `struct sys_config` to the end, led by `r_key_mgmt` (a `uint32`). They start at exactly the old `sizeof`, so no other field moves. When the full-size read fails, `sys_cfg_load` reads the config at the old size (`offsetof(struct sys_config, r_key_mgmt)`), clears the `r_*` fields and saves. The point is that an upgrade keeps its settings. This assumes `syscfg_read` validates against the size it is given (header size + CRC), which the layout notes above suggest. If the assumption is wrong, the device falls back to defaults, as the vendor warned. Downgrading to a build without repeater reads a size mismatch and takes defaults.
+ - **SRAM.** The flag costs ~1.9 KB as the vendor wrote it. ~1 KB of that is `AT+R_SSID`/`AT+R_KEY`/`AT+R_PSK`, now behind `SYS_ATCMD_REPEATER` (0). On 43933 the rest was paid for by an `SYS_ATCMD_QA` flag. Since 47054 those commands come under `SYS_ATCMD_FACTORY` (see SDK 47054), so the repeater adds ~0.9 KB: scripted link 0x2007899c against 0x20078628 for `bridge` (CDK about 0x20078958). That is still below the 43933 build that booted (0x20079094). Check `project.map`.
+ - **Web UI.** Repeater was hidden whenever the role pin is fitted (`fixWiFiMode`). It is now offered whenever the firmware has it. With the pin fitted, a saved Repeater device offers all modes, and the pin picks the side again after a switch back to AP/STA. The vendor's `menu.vue` still hides LAN / IP for pin + repeater.
++- **WNB repeater (2026-11-30, untested).** The firmware has four repeater modes (`AT+MODE`): `apsta`, `wnbapwnbsta`, `apwnbsta` (WNB upstream, standard hotspot) and `wnbapsta` (standard upstream, WNB hotspot). The web UI used to save only `apsta` and read every repeater mode back as plain Repeater. Now `wifi_wnb` is the upstream link's type for a repeater, and the new key `wifi_r_wnb` is the hotspot's type. `webui_set_value` only records the three parts (side, `wifi_wnb`, `wifi_r_wnb`); `webui_set_finalize` builds the mode, so key order does not matter. The WiFi page has Repeater and WNB Repeater tiles and a "Hotspot type" select for the mixed modes. Scripted link 0x20078fd4 (page 59,160 bytes gzip): 192 bytes below the highest known-good build (0x20079094).
+ 
+ Rebased onto 47054 on 2026-11-30 (old branch: `repeater-43933`). Rebased again on 2026-11-30 onto the role pin override and the About SDK version (old branch: `repeater-47054-pre-role`): scripted link 0x20078e58, page 58,868 bytes gzip. With the pin deciding, the WiFi page now always offers Repeater, and offers only the pin's side for AP/STA. Not yet tested on hardware: any of it, including the config migration on upgrade.
+ 
+diff --git a/project/webui.c b/project/webui.c
+index 60340d1..5ef237b 100644
+--- a/project/webui.c
++++ b/project/webui.c
+@@ -147,6 +147,7 @@ struct webui_set_ctx {
+     struct webui_cfg  web;
+     uint32 flags;
+     uint8  savecfg, applycfg, wifi_restart;
++    uint8  mode_set, mode_side, mode_wnb, mode_r_wnb;   /* wifi_mode parts, see webui_set_finalize */
+ };
+ 
+ static struct os_task     g_webui_task;
+@@ -671,15 +672,40 @@ static uint32 webui_mode_to_ui(uint8 mode)
+     return 0;
+ }
+ 
++/* WNB flavour of the single interface, or of a repeater's upstream (STA) link. */
+ static int32 webui_mode_is_wnb(uint8 mode)
+ {
+-    return mode == WIFI_MODE_WNBAP || mode == WIFI_MODE_WNBSTA;
++    return mode == WIFI_MODE_WNBAP || mode == WIFI_MODE_WNBSTA ||
++           mode == WIFI_MODE_WNBAP_WNBSTA || mode == WIFI_MODE_AP_WNBSTA;
+ }
+ 
+-/* Single-interface mode from side + flavour; WIFI_MODE_NONE if not compiled in. */
+-static uint8 webui_mode_make(int32 ap_side, int32 wnb)
++/* WNB flavour of a repeater's hotspot (AP side); for a single interface, its flavour. */
++static int32 webui_mode_r_wnb(uint8 mode)
+ {
+-    if (ap_side) {
++    return mode == WIFI_MODE_WNBAP || mode == WIFI_MODE_WNBSTA ||
++           mode == WIFI_MODE_WNBAP_WNBSTA || mode == WIFI_MODE_WNBAP_STA;
++}
++
++/* Mode from side (1 STA, 2 AP, 3 repeater) and flavours: wnb for the single interface
++   or the repeater's upstream link, r_wnb for the repeater hotspot (ignored otherwise).
++   WIFI_MODE_NONE if not compiled in. */
++static uint8 webui_mode_make(uint32 side, int32 wnb, int32 r_wnb)
++{
++#if WIFI_REPEATER_SUPPORT
++    if (side == 3) {
++        if ((wnb && !WIFI_WNBSTA_SUPPORT) || (r_wnb && !WIFI_WNBAP_SUPPORT)) {
++            return WIFI_MODE_NONE;
++        }
++        if (wnb) {
++            return r_wnb ? WIFI_MODE_WNBAP_WNBSTA : WIFI_MODE_AP_WNBSTA;
++        }
++        return r_wnb ? WIFI_MODE_WNBAP_STA : WIFI_MODE_AP_STA;
++    }
++#endif
++    if (side != 1 && side != 2) {
++        return WIFI_MODE_NONE;
++    }
++    if (side == 2) {
+         if (wnb) {
+             return WIFI_WNBAP_SUPPORT ? WIFI_MODE_WNBAP : WIFI_MODE_NONE;
+         }
+@@ -727,6 +753,10 @@ static void webui_get_value(struct sbuf *sb, const char *name)
+         sb_jnum(sb, webui_mode_to_ui(sys_cfgs.wifi_mode));
+     } else if (IS("wifi_wnb")) {
+         sb_jnum(sb, webui_mode_is_wnb(sys_cfgs.wifi_mode));
++#if WIFI_REPEATER_SUPPORT
++    } else if (IS("wifi_r_wnb")) {               /* repeater hotspot: 0 standard, 1 WNB */
++        sb_jnum(sb, webui_mode_r_wnb(sys_cfgs.wifi_mode));
++#endif
+     } else if (IS("wifi_keymgmt")) {
+         sb_jnum(sb, sys_cfgs.key_mgmt);
+     } else if (IS("wifi_ssid")) {
+@@ -922,39 +952,20 @@ static int32 webui_set_value(struct webui_set_ctx *c, const char *name, const ch
+ #define IP(field, flg) do { if (webui_parse_ip(val, &v)) return -1; \
+                             if ((field) != v) { (field) = v; c->flags |= (flg); } } while (0)
+ 
+-    if (IS("wifi_mode")) {                       /* side: 1 STA, 2 AP, 3 repeater; keeps WNB flavour */
+-        uint8 mode;
++    /* The mode is put together from these three in webui_set_finalize, so the
++       order the keys arrive in does not matter. Unsent parts keep their value. */
++    if (IS("wifi_mode")) {                       /* side: 1 STA, 2 AP, 3 repeater */
+         NUM(1, 3);
+-        if (v == 3) {
+-#if WIFI_REPEATER_SUPPORT
+-            mode = WIFI_MODE_AP_STA;
+-#else
+-            return -1;
+-#endif
+-        } else {
+-            mode = webui_mode_make(v == 2, webui_mode_is_wnb(cfg->wifi_mode));
+-            if (mode == WIFI_MODE_NONE) {
+-                return -1;
+-            }
+-        }
+-        if (cfg->wifi_mode != mode) {
+-            cfg->wifi_mode = mode;
+-            c->flags |= SET_WIFI;
+-        }
+-    } else if (IS("wifi_wnb")) {                 /* flavour: 0 standard 802.11ah, 1 WNB; keeps side */
+-        uint8 mode;
++        c->mode_side = v;
++        c->mode_set = 1;
++    } else if (IS("wifi_wnb")) {                 /* 0 standard 802.11ah, 1 WNB: the interface, or the repeater's upstream link */
+         NUM(0, 1);
+-        if (!MODE_IS_AP(cfg->wifi_mode) && !MODE_IS_STA(cfg->wifi_mode)) {   /* repeater/none */
+-            return v ? -1 : 0;
+-        }
+-        mode = webui_mode_make(MODE_IS_AP(cfg->wifi_mode), v);
+-        if (mode == WIFI_MODE_NONE) {
+-            return -1;
+-        }
+-        if (cfg->wifi_mode != mode) {
+-            cfg->wifi_mode = mode;
+-            c->flags |= SET_WIFI;
+-        }
++        c->mode_wnb = v;
++        c->mode_set = 1;
++    } else if (IS("wifi_r_wnb")) {               /* repeater hotspot: 0 standard, 1 WNB; ignored outside repeater */
++        NUM(0, 1);
++        c->mode_r_wnb = v;
++        c->mode_set = 1;
+     } else if (IS("wifi_keymgmt")) {
+         if (webui_parse_u32(val, &v) || (v != WPA_KEY_MGMT_PSK && v != WPA_KEY_MGMT_NONE)) {
+             return -1;
+@@ -1185,6 +1196,16 @@ static int32 webui_set_finalize(struct webui_set_ctx *c)
+ {
+     struct sys_config *cfg = &c->cfg;
+ 
++    if (c->mode_set) {
++        uint8 mode = webui_mode_make(c->mode_side, c->mode_wnb, c->mode_r_wnb);
++        if (mode == WIFI_MODE_NONE) {
++            return -1;
++        }
++        if (cfg->wifi_mode != mode) {
++            cfg->wifi_mode = mode;
++            c->flags |= SET_WIFI;
++        }
++    }
+     if (cfg->channel > cfg->chan_cnt) {          /* list shrank: like AT+CHAN_LIST, fall back to the first entry */
+         cfg->channel = 1;
+     }
+@@ -1234,6 +1255,9 @@ static void webui_handle_set(int32 s, char *body)
+     }
+     os_memcpy(&c->cfg, &sys_cfgs, sizeof(c->cfg));
+     os_memcpy(&c->web, &g_webcfg, sizeof(c->web));
++    c->mode_side  = webui_mode_to_ui(c->cfg.wifi_mode);
++    c->mode_wnb   = webui_mode_is_wnb(c->cfg.wifi_mode);
++    c->mode_r_wnb = webui_mode_r_wnb(c->cfg.wifi_mode);
+ 
+     for (tok = body; tok; tok = next) {
+         char *eq;
