@@ -98,7 +98,7 @@ Stock Taixin firmware runs two UDP broadcast services for Taixin's PC tools: **N
 **Overview** shows the link at a glance:
 
 - **Wireless:** mode, link state, SSID, security and channel.
-- **Ethernet:** link, speed and duplex, frame counters, receive errors and overflows.
+- **Ethernet:** link, speed and duplex, frame counters, data through the port since boot (bridged traffic included) and the rate over the last 10 s, receive errors and overflows.
 - **Network:** IP mode, the DHCP host name, and the live address, netmask and gateway.
 - **Device:** firmware version, build time, uptime and MAC address.
 - **Memory:** free system heap, free packet buffers, and how much of the 496 KB OTA slot the running firmware leaves free.
@@ -208,7 +208,7 @@ CDK rewrites `txw4002a.mk`, `cdkws.mk`, `*.cdkws` and `*.modify.bat` on every op
 - Serial passthrough (Taixin's `SYS_APP_UART_P2P`) is built in and switched on, with its baud rate, from the web UI instead of at build time. The boot log is captured for the Debug page, and with passthrough on, nothing is printed on the UART.
 - Role pin setting: use the pin (vendor behaviour), ignore it, or Auto. Also `AT+ROLE`.
 - Repeater modes are refused unless the firmware is built with repeater support: `AT+MODE` no longer accepts them, and one saved by a repeater build becomes its station side at boot. Fixed: the two-AP mode `apwnbap` started a nonexistent interface at boot.
-- Removed to save SRAM: `AT+PING`/`AT+IPERF2` (~6 KB), the factory and RF-lab test commands (`AT+QA_*`, `AT+TX_CW`, `AT+TX_START` and others; `SYS_ATCMD_FACTORY`, ~5.4 KB), the NETAT and NETLOG network services (replaced by the Debug page; see [NETAT and NETLOG are off](#netat-and-netlog-are-off)), power-save server keep-alive (`WIFI_PSALIVE_SUPPORT`, ~3.7 KB, for sleeping stations) and the unused SDIO slave driver (~2 KB).
+- Removed to save SRAM: `AT+PING`/`AT+IPERF2` (~6 KB), the factory and RF-lab test commands (`AT+QA_*`, `AT+TX_CW`, `AT+TX_START` and others; `SYS_ATCMD_FACTORY`, ~5.4 KB), most of the ~100 radio test-mode commands (`AT+CCA_*`, `AT+OBSS_*`, `AT+REG_RD` and others; `SYS_ATCMD_LMACDBG`, ~16 KB; `AT+TXPOWER`, `AT+TX_MCS`, `AT+ACK_TO`, `AT+MAC_ADDR`, `AT+STA_INFO`, `AT+T_SENSOR` and the packet counters `AT+TX_PKTS`, `AT+RX_PKTS`, `AT+TX_FAIL`, `AT+RX_ERR` stay), the NETAT and NETLOG network services (replaced by the Debug page; see [NETAT and NETLOG are off](#netat-and-netlog-are-off)), power-save server keep-alive (`WIFI_PSALIVE_SUPPORT`, ~3.7 KB, for sleeping stations) and the unused SDIO slave driver (~2 KB).
 
 Defaults to change before shipping a product: WiFi passphrase `12345678`, web password `admin`.
 

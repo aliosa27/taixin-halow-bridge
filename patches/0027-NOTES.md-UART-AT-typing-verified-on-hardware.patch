@@ -1,7 +1,7 @@
 From ea633a5e189bd45a8fba612ccb554bf134b424ba Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Sun, 22 Nov 2026 09:38:28 -0800
-Subject: [PATCH 27/39] NOTES.md: UART AT typing verified on hardware
+Subject: [PATCH 27/41] NOTES.md: UART AT typing verified on hardware
 
 ---
  NOTES.md | 2 +-

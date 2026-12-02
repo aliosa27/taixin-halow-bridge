@@ -1,7 +1,7 @@
 From a21917e7aa0d16e7750f7eb952e59ebd64b69f93 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Fri, 20 Nov 2026 21:10:17 -0800
-Subject: [PATCH 23/39] NOTES.md: boot margin after device log and range/power,
+Subject: [PATCH 23/41] NOTES.md: boot margin after device log and range/power,
  page size, heap investigation
 
 ---

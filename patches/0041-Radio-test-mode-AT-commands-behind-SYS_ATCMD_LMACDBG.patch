@@ -1,0 +1,159 @@
+From 7cda7e9bcfc90abced6620121b205db1833c6c7f Mon Sep 17 00:00:00 2001
+From: aliosa27 <aliosa27@aliosa27.me>
+Date: Wed, 2 Dec 2026 06:56:55 -0800
+Subject: [PATCH 41/41] Radio test-mode AT commands behind SYS_ATCMD_LMACDBG;
+ system heap 74 KB
+
+Each entry in the AT table kept its liblmac handler linked. With the
+switch at 0, ten stay (AT+TXPOWER, AT+TX_MCS, AT+ACK_TO, AT+MAC_ADDR,
+AT+STA_INFO, AT+T_SENSOR, AT+TX_PKTS, AT+RX_PKTS, AT+TX_FAIL, AT+RX_ERR)
+and the image shrinks by 16,040 bytes. 14 KB of that goes to the system
+heap (SYS_HEAP_SIZE 74 KB), which keeps the SKB pool at ~97.8 KB.
+NOTES.md: byte counters, the per-peer counters missing bridged traffic,
+sizes.
+---
+ NOTES.md                 |  7 +++++--
+ project/atcmd.c          | 26 +++++++++++++++-----------
+ project/project_config.h |  2 ++
+ 3 files changed, 22 insertions(+), 13 deletions(-)
+
+diff --git a/NOTES.md b/NOTES.md
+index ef07950..4b44ef2 100644
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -33,7 +33,7 @@ Taixin TXW8301 (TXW4002A, C-SKY CK803) HaLow wireless-bridge (WNB) firmware SDK
+   - `POST /auth.action`: hex password → token
+   - `POST /post.action` with an `Auth-Token` header: US/GS-separated `name=?` reads, `name=value` writes plus `savecfg=`/`applycfg=0|1`, and commands `device_cfg`, `conn_state`, `stalist`, `scanap`, `scanlist`, `dhcp_leaselist=?`, `reset`, `loaddef`, and `atcmd=<AT...>` (Debug page, firmware extension: sets `atcmd_output_hdl()`, calls `atcmd_recv()`, waits up to 4 s for OK/ERROR, then restores UART output. Only `atcmd_printf()` output is captured; `os_printf()` output goes to the UART log. `AT+FWUPG` is refused), and `pair=1`/`pair=0` (WiFi page Pair button: `ieee80211_pairing()`, like the pair button on `PA_7` and `AT+PAIR`; the UI polls `pair_state` and sends `pair=0` on success or after 60 s), and `logread=<seq>` (Debug page log tail, only with `SYS_APP_NETLOG=0`, which shares the hook: replies `<new seq>` US `<text since seq>`; the first request installs a `print_redirect()` hook that still writes every `os_printf` line to the UART and copies it into a static 1 KB ring; the reply is sent straight from the ring in 128-byte chunks. Do not use the heap here: lwIP takes its TCP buffers from the same 60 KB heap (`MEM_LIBC_MALLOC=1`), and the first version (4 KB heap ring plus a 4 KB reply buffer per poll) left the web server unable to answer on hardware. The hook removes itself 30 s after the last poll. The UI polls once a second while the log is started)
+   - `POST /fwupg.data`: streams the image into `libota_write_fw_ah()`, the same call sequence as `AT+FWUPG`
+-- Writes are staged, validated, committed, and applied after the response is sent (`webui_run_todo`). To add a setting, add it to `webui_get_value()` and `webui_set_value()`. Read-only status keys: `fwver`, `buildtime` (`__DATE__ __TIME__` of `webui.c`, which `prebuild.sh` forces to recompile on every build), `uptime`, `s_ipaddr`/`s_netmask`/`s_gw_ip` (live w0), `heap_free`/`heap_total` (`sram_heap`), `skb_free`/`skb_total` (WiFi packet-buffer pool), `fw_size`/`fw_max` (running image from the linker symbols `__sleep_data_stop`..`_data_lma_end`, plus the 8 KB makecode header; the upload `.bin` also has a ~284-byte trailer, so `fw_size` is a few hundred bytes low. `fw_max` is the OTA slot, `WEBUI_FW_MAX`), all in bytes; `pair_state` (bit0 started from the web and not stopped, kept in `webui.c`; bit1 `sys_status.pair_success`, set by `events.c`); `eth_state` (`"link,speed,duplex,tx,rx,rx_err,rx_ovf"`, read straight from the `gmac` driver struct in `device.c`, `struct hg_gmac_eva` in `hg_gmac_eva.h`; the counters are frames, the driver keeps no byte counts, and the Ethernet port is bridged, not an lwIP netif, so lwIP stats do not see it either; only with `GMAC_ENABLE`).
++- Writes are staged, validated, committed, and applied after the response is sent (`webui_run_todo`). To add a setting, add it to `webui_get_value()` and `webui_set_value()`. Read-only status keys: `fwver`, `buildtime` (`__DATE__ __TIME__` of `webui.c`, which `prebuild.sh` forces to recompile on every build), `uptime`, `s_ipaddr`/`s_netmask`/`s_gw_ip` (live w0), `heap_free`/`heap_total` (`sram_heap`), `skb_free`/`skb_total` (WiFi packet-buffer pool), `fw_size`/`fw_max` (running image from the linker symbols `__sleep_data_stop`..`_data_lma_end`, plus the 8 KB makecode header; the upload `.bin` also has a ~284-byte trailer, so `fw_size` is a few hundred bytes low. `fw_max` is the OTA slot, `WEBUI_FW_MAX`), all in bytes; `pair_state` (bit0 started from the web and not stopped, kept in `webui.c`; bit1 `sys_status.pair_success`, set by `events.c`); `eth_state` (`"link,speed,duplex,tx,rx,rx_err,rx_ovf,tx_kib,rx_kib"`; the first seven are read straight from the `gmac` driver struct in `device.c`, `struct hg_gmac_eva` in `hg_gmac_eva.h`, and its counters are frames. The driver keeps no byte counts, and the Ethernet port is bridged, not an lwIP netif, so lwIP stats do not see it either. `tx_kib`/`rx_kib` are bytes / 1024 since boot, counted in `sdk/hal/netdev.c` (2026-12-02): every Ethernet send goes through `netdev_send_data`/`netdev_send_scatter_data`, and `netdev_open` wraps the input callback for `HG_GMAC_DEVID`, so they cover bridged traffic too. `sdk/lib/bus/macbus/gmac_bus.c` looks like the place for this but is not used: `libwifi.a` (`wifi_dev.o`) opens the gmac netdev itself. Status shows them as Data and as a rate averaged over the 10 s refresh; only with `GMAC_ENABLE`).
+ - WiFi key: an empty `sys_cfgs.passwd` means the raw `psk` is the key (set by `wifi_passwd=<64 hex>`, `AT+PSK`, or a successful pairing on a station, which all clear `passwd`). Then `wifi_passwd=?` returns the PSK as 64 hex digits, and an SSID change keeps the key instead of re-deriving it (as the vendor `AT+SSID` does). A passphrase is limited to 32 characters by `passwd[PASSWD_MAX_LEN+1]`.
+ - DHCP host name: the DHCP client on `w0` sends option 12 as `<devname>-<last 3 MAC bytes in hex>` (e.g. `tx-a16898`; devname is the web UI "Device name", default `tx`, filtered to `[A-Za-z0-9-]`). `sys_dhcp_hostname()` in `main.c` builds it; the `LWIP_HOOK_DHCP_APPEND_OPTIONS` hook defined at the top of lwIP `dhcp.c` appends it to DISCOVER, REQUEST and INFORM. This avoids `LWIP_NETIF_HOSTNAME`, which would change `struct netif` (shared with the closed libs); lwIP's own option also skips DISCOVER. Read-only web key `dhcp_name`, shown on Status → Network. A changed device name is sent from the next DHCP request on (renewal or reboot). Verified on hardware 2026-11-20: the name shows in the router's lease list.
+ - Station IPs in `stalist`: the AP's own DHCP lease (`dhcpd_get_lease_ip`) if there is one, else a 16-entry MAC→IP table learned from ARP frames reaching the stack (`sys_netif_rx_snoop` in `webui.c`, called from `lwip_netif_hook_inputdata` in lwIP `ethernetif.c`, weak no-op there). In a bridge the LAN router hands out addresses, so the lease is usually missing. All LAN hosts go in and the oldest entry is replaced. A station's `w0` MAC equals its radio MAC, so the lookup by the stalist MAC works (verified on hardware 2026-11-20).
+@@ -56,7 +56,7 @@ Taixin TXW8301 (TXW4002A, C-SKY CK803) HaLow wireless-bridge (WNB) firmware SDK
+   - `wifi_chan_list` is writable (each entry checked with `sysctrl_freq_type_match`).
+   - `module_type` (read-only) filters the regions to the module's tuning range. The ranges, disassembled from `sysctrl_freq_type_match`: 750M 730–830, 810M 790–830, 850M 840–860, 860M 830–890, 900M 830–930 MHz.
+   - A station only searches the listed frequencies.
+-- WiFi modes: `WIFI_WNBAP_SUPPORT` and `WIFI_WNBSTA_SUPPORT` are 1 in `project_config.h`. WNB is Taixin's own bridge protocol; a WNB AP only accepts WNB stations, and the WNB STA has roaming enabled. The UI sends the side as `wifi_mode` (1 STA, 2 AP, 3 repeater) and the type as `wifi_wnb` (0 standard, 1 WNB), a firmware extension. `webui.c` merges the two (`webui_mode_make`). A saved mode change reboots the device, because the interfaces, ACS, the DHCP server and the role pin are only set up at boot. `device_cfg` has a 10th field, `wnbEn`. Extensions to the vendor replies: `conn_state` adds tx MCS, rx MCS (station side, towards the AP; -1 otherwise), `bss_bw`, tx KiB, rx KiB and the number of associated stations (AP side; -1 on a station, shown on Status → Wireless); each `stalist` entry adds tx MCS, rx MCS, `bss_bw`, tx KiB and rx KiB (`ieee80211_conf_get_stainfo`, `webui_peer_info`). Whether the umac fills `tx_bytes`/`rx_bytes` was not verified on hardware yet. The UI converts MCS 0–10 + bandwidth to a PHY rate (`linkRateText` in `halowPlan.ts`, 1 SS, long GI) and shows only the RX rate. The TX MCS always reads 0 on hardware: the closed lmac does not implement `LMAC_IOCTL_GET_STA_TX_MCS` (it falls through to the default case of the `lmac_get_cfg` jump table), so no per-station TX rate is available. An unexpected RX value is shown as a raw `MCS n`. Repeater needs `WIFI_REPEATER_SUPPORT=1`, which changes `struct sys_config`, so all upgraded devices reset to defaults. It is not enabled.
++- WiFi modes: `WIFI_WNBAP_SUPPORT` and `WIFI_WNBSTA_SUPPORT` are 1 in `project_config.h`. WNB is Taixin's own bridge protocol; a WNB AP only accepts WNB stations, and the WNB STA has roaming enabled. The UI sends the side as `wifi_mode` (1 STA, 2 AP, 3 repeater) and the type as `wifi_wnb` (0 standard, 1 WNB), a firmware extension. `webui.c` merges the two (`webui_mode_make`). A saved mode change reboots the device, because the interfaces, ACS, the DHCP server and the role pin are only set up at boot. `device_cfg` has a 10th field, `wnbEn`. Extensions to the vendor replies: `conn_state` adds tx MCS, rx MCS (station side, towards the AP; -1 otherwise), `bss_bw`, tx KiB, rx KiB and the number of associated stations (AP side; -1 on a station, shown on Status → Wireless); each `stalist` entry adds tx MCS, rx MCS, `bss_bw`, tx KiB and rx KiB (`ieee80211_conf_get_stainfo`, `webui_peer_info`). The umac fills `tx_bytes`/`rx_bytes`, but they do not count bridged traffic: after about 5 GB through a link, a peer showed TX 2.8 MB and RX 29.8 MB (2026-12-02). They probably count only frames to and from the device itself (web UI, DHCP); not yet confirmed with a known transfer. The Ethernet byte counters in `eth_state` are the ones to use for link traffic. The UI converts MCS 0–10 + bandwidth to a PHY rate (`linkRateText` in `halowPlan.ts`, 1 SS, long GI) and shows only the RX rate. The TX MCS always reads 0 on hardware: the closed lmac does not implement `LMAC_IOCTL_GET_STA_TX_MCS` (it falls through to the default case of the `lmac_get_cfg` jump table), so no per-station TX rate is available. An unexpected RX value is shown as a raw `MCS n`. Repeater needs `WIFI_REPEATER_SUPPORT=1`, which changes `struct sys_config`, so all upgraded devices reset to defaults. It is not enabled.
+ 
+ ## Heap (open, 2026-11-20)
+ 
+@@ -95,6 +95,8 @@ Measured from `project.map` ("Total ROM Size", and `__heap_start`, where the poo
+ | 47054 with `SYS_ATCMD_FACTORY` 0, 2026-11-30 (bin 470,032; scripted link 0x20078628) | | 0x200785e4 | yes |
+ | Serial passthrough, PSALIVE off, no SDIO slave, 2026-12-01, scripted link (page 59,284) | | 0x20078a64 | yes (CDK build) |
+ | Same plus Debug page boot log, 2026-12-01, scripted link (page 59,566) | | 0x20078c7c | not tried |
++| Same plus Ethernet byte counters and Status rate, 2026-12-02, scripted link (page 59,974) | | 0x20078f90 | not tried |
++| Same plus `SYS_ATCMD_LMACDBG` 0 (10 radio test-mode AT commands kept), 2026-12-02, scripted link | | 0x200750e8 | not tried |
+ 
+ The last booted build is only ~1 KB (1,032 bytes) below the failing one, so treat ~1 KB as the remaining margin until the cause is known. Any further growth has to be paid for first (a smaller page, or more `SYS_APP_*`/`SYS_ATCMD_*` flags off).
+ 
+@@ -114,6 +116,7 @@ Rebased the 28 `bridge` commits from upstream `0e273c8` (43933) onto `0e64a20` (
+ - **OTA.** OTA now checks the image CRC. `libota_write_fw_ah` calls the new `libota_end` → `libota_verify_fw_crc` on the final (len 0) call, before it marks the image bootable. Our web upload uses the same call sequence as the SDK's XMODEM and Ethernet OTA paths, so it gets the check with no code change. The read-back adds time before the final reply (web upload, toolbox flashing): untested.
+ - **New features we leave off.** Errlog (flash error log, `ERRLOG_ENABLE` off). Without the flag, `sys_errlog_init` is an empty stub; enabled, it would take 2 × 2 KB of heap. Time zone (`timezone.c`) is only used under `SYS_APP_SNTP`, which is 0.
+ - **Size.** The closed libs grew ~2.7 KB of linked size (umac, lmac, OTA CRC). That put the image ~2.4 KB past the build that failed to boot. Paid for by `SYS_ATCMD_FACTORY` 0, which drops 20 factory/RF-lab AT commands from the table, and `--gc-sections` drops their handlers: about 5.4 KB. Dropped: `AT+QA_*`, `TX_CW`, `TX_START`, `TX_CONT`, `TX_STEP`, `TX_TRIG`, `TX_TYPE`, `TX_LEN`, `TX_DST_ADDR`, `TX_PHA_AMP`, `TEST_START`, `SMT_DAT`, `ADC_DUMP`, `FT_ATT`, `LO_TABLE`. Net: ~2.7 KB smaller than the 43933 build.
++- **`SYS_ATCMD_LMACDBG` 0 (2026-12-02).** The ~100 radio test-mode AT commands in `project/atcmd.c` (handlers in `mars_lmac_test.o`, closed liblmac) were always in the table, so `--gc-sections` kept every handler. All of them out frees 17,448 bytes; keeping 10 (`AT+TXPOWER`, `AT+TX_MCS`, `AT+ACK_TO`, `AT+MAC_ADDR`, `AT+STA_INFO`, `AT+T_SENSOR`, `AT+TX_PKTS`, `AT+RX_PKTS`, `AT+TX_FAIL`, `AT+RX_ERR`) frees 16,040 (`__heap_start` 0x20078f90 to 0x200750e8). The web UI uses none of them (it calls the ieee80211/lmac API). On hardware the SKB pool grew to 111.8 KB (100.7 free when idle) and the heap showed 5.6 KB free of 60. So `project_config.h` now sets `SYS_HEAP_SIZE (74*1024)`: the heap gets 14 KB and the SKB pool goes back to ~97.8 KB, the size it booted with before (the minimum-pool theory is not tested by this). Rewording UI and log text was weighed and dropped: all enUS UI text is ~10 KB raw, ~3-4 KB of the gzip page, and our firmware strings ~5 KB, so a careful rewrite would give ~2 KB.
+ - **Measuring without CDK.** `__heap_start` was measured with a script, not CDK. It compiles every rule in CDK's generated `txw4002a.mk`, plus `errlog.c`/`timezone.c`, which the old `.mk` lacks. It then links with the `.mk` link options and libs. On the 43933 tree it gives 0x200790d8 against CDK's 0x20079094, so treat it as ±0x50. CDK's own map is the final word.
+ 
+ ## Repeater off in main (2026-11-30)
+diff --git a/project/atcmd.c b/project/atcmd.c
+index e649bc3..ca2c1e9 100644
+--- a/project/atcmd.c
++++ b/project/atcmd.c
+@@ -36,9 +36,21 @@ static const struct hgic_atcmd static_atcmds[] = {
+ #endif
+     { "AT+LOADDEF", sys_atcmd_loaddef },
+ 
+-    /*TESTMODE ATCMD*/
+-    { "AT+ACS_START", atcmd_acs_start_hdl },
++    /* Radio (lmac) test-mode commands. The handlers are in the closed liblmac.a and each
++     * table entry keeps its handler linked, so only a few are built in; the rest are behind
++     * SYS_ATCMD_LMACDBG (~17 KB of image, i.e. SRAM). */
+     { "AT+ACK_TO", atcmd_ack_to_extra_hdl },
++    { "AT+MAC_ADDR", atcmd_mac_addr_hdl },
++    { "AT+RX_ERR", atcmd_rx_err_rd_hdl },
++    { "AT+RX_PKTS", atcmd_rx_pkts_rd_hdl },
++    { "AT+T_SENSOR", atcmd_t_sensor_hdl },
++    { "AT+TX_FAIL", atcmd_tx_fail_rd_hdl },
++    { "AT+TX_MCS", atcmd_tx_mcs_hdl },
++    { "AT+TX_PKTS", atcmd_tx_pkts_rd_hdl },
++    { "AT+STA_INFO", atcmd_sta_info_hdl },
++    { "AT+TXPOWER", atcmd_txpower_hdl },
++#if SYS_ATCMD_LMACDBG
++    { "AT+ACS_START", atcmd_acs_start_hdl },
+     { "AT+AP_SLEEP_MODE", atcmd_ap_sleep_mode },
+     { "AT+ANT_DUAL", atcmd_ant_dual_hdl },
+     { "AT+ANT_CTRL", atcmd_ant_ctrl_hdl },
+@@ -67,7 +79,6 @@ static const struct hgic_atcmd static_atcmds[] = {
+     { "AT+LMAC_DBGSEL", atcmd_lmac_dbgsel_hdl },
+     { "AT+LO_FREQ", atcmd_lo_freq_hdl },
+     //{ "AT+LOADDEF", atcmd_loaddef_hdl },
+-    { "AT+MAC_ADDR", atcmd_mac_addr_hdl },
+     { "AT+MCAST_DUP", atcmd_mcast_dup_hdl },
+     { "AT+MCAST_REORDER", atcmd_mcast_reorder_hdl },
+     { "AT+MCAST_BW", atcmd_mcast_bw_hdl },
+@@ -92,9 +103,7 @@ static const struct hgic_atcmd static_atcmds[] = {
+     { "AT+RF_RESET", atcmd_rf_reset_hdl },
+     { "AT+RTS_DUP", atcmd_rts_dup_hdl },
+     { "AT+RX_AGC", atcmd_rx_agc_rd_hdl },
+-    { "AT+RX_ERR", atcmd_rx_err_rd_hdl },
+     { "AT+RX_EVM", atcmd_rx_evm_rd_hdl },
+-    { "AT+RX_PKTS", atcmd_rx_pkts_rd_hdl },
+     { "AT+RX_REORDER", atcmd_rx_ordered_hdl },
+     { "AT+RX_RSSI", atcmd_rx_rssi_rd_hdl },
+     //{ "AT+RX_ADDR_FILTER", atcmd_rx_addr_filter_hdl },
+@@ -107,23 +116,19 @@ static const struct hgic_atcmd static_atcmds[] = {
+     { "AT+SHORT_GI", atcmd_short_gi_hdl },
+     { "AT+SHORT_TH", atcmd_short_th_hdl },
+     { "AT+SLEEP_EN", atcmd_sleep_en_hdl },
+-    { "AT+T_SENSOR", atcmd_t_sensor_hdl },
+     { "AT+TX_AGG_AUTO", atcmd_agg_auto_hdl },
+     { "AT+TX_ATTN", atcmd_tx_attn_hdl },
+     { "AT+TX_BW", atcmd_tx_bw_hdl },
+     { "AT+TX_BW_DYNAMIC", atcmd_tx_bw_dynamic_hdl },
+     { "AT+TX_CNT_MAX", atcmd_tx_cnt_max_hdl },
+     { "AT+TX_DELAY", atcmd_tx_delay_hdl },
+-    { "AT+TX_FAIL", atcmd_tx_fail_rd_hdl },
+     { "AT+TX_FC", atcmd_tx_fc_hdl },
+     { "AT+TX_FLAGS", atcmd_tx_flags_hdl },
+     { "AT+TX_MAX_AGG", atcmd_tx_max_agg_hdl },
+     { "AT+TX_MAX_SYMS", atcmd_tx_max_syms_hdl },
+-    { "AT+TX_MCS", atcmd_tx_mcs_hdl },
+     { "AT+TX_MCS_MAX", atcmd_tx_mcs_max_hdl },
+     { "AT+TX_MCS_MIN", atcmd_tx_mcs_min_hdl },
+     { "AT+TX_ORDERED", atcmd_strictly_ordered_hdl },
+-    { "AT+TX_PKTS", atcmd_tx_pkts_rd_hdl },
+     { "AT+TX_PWR_AUTO", atcmd_tx_pwr_auto_hdl },
+     { "AT+TX_PWR_MAX", atcmd_tx_pwr_max_hdl },
+     { "AT+TX_PWR_SUPER", atcmd_tx_pwr_super_hdl },
+@@ -136,9 +141,8 @@ static const struct hgic_atcmd static_atcmds[] = {
+     { "AT+XO_CS_AUTO", atcmd_xo_cs_auto_hdl },
+     { "AT+PS_CHECK", atcmd_ps_check_hdl },
+     { "AT+RADIO_ONOFF", atcmd_radio_onoff_hdl },
+-    { "AT+STA_INFO", atcmd_sta_info_hdl },
+-    { "AT+TXPOWER", atcmd_txpower_hdl },
+     { "AT+SET_VDD13", atcmd_set_vdd13_hdl },
++#endif
+ #if SYS_ATCMD_FACTORY
+     /* Factory QA/SMT and RF lab test (test tones, packet generator); ~5.4 KB with 47054. */
+     { "AT+QA_ATT", atcmd_qa_att_hdl },
+diff --git a/project/project_config.h b/project/project_config.h
+index 4b6dc96..0e42d8e 100644
+--- a/project/project_config.h
++++ b/project/project_config.h
+@@ -13,6 +13,7 @@
+ #define WIFI_WNBSTA_SUPPORT 1       //=1, WNB (Taixin bridge protocol) STA interface, selectable from the web UI
+ #define SYS_ATCMD_NETTEST   0       //=1, AT+PING and AT+IPERF2 (~6 KB of image, i.e. SRAM)
+ #define SYS_ATCMD_FACTORY   0       //=1, factory QA/SMT and RF lab test AT commands (AT+QA_*, AT+TX_CW, AT+TX_START, ...; ~5.4 KB)
++#define SYS_ATCMD_LMACDBG   0       //=1, all radio (lmac) test-mode AT commands (AT+CCA_*, AT+OBSS_*, AT+REG_RD, ...; ~17 KB). Built in either way: AT+TXPOWER, AT+TX_MCS, AT+ACK_TO, AT+MAC_ADDR, AT+STA_INFO, AT+T_SENSOR, AT+TX_PKTS, AT+RX_PKTS, AT+TX_FAIL, AT+RX_ERR
+ 
+ #define WIFI_REPEATER_SUPPORT 0  //=0不支持中继；如果=1支持中继，参数区会发生变化，升级固件要恢复出厂
+ 
+@@ -20,6 +21,7 @@
+ //#define SKB_TRACE
+ 
+ //#define SYS_STA_MAX (31)         //不打开这个宏，最大支持8sta；打开则最大支持31 sta；不能支持更多sta了
++#define SYS_HEAP_SIZE (74*1024)  //vendor default 60 KB (8 STAs). +14 KB from the space SYS_ATCMD_LMACDBG 0 freed; keeps the SKB pool at ~97 KB, as before
+ //#define DUAL_ANT_OPT             //使能双天线
+ //#define ROLE_KEY_EN  0           //不需要角色IO的时候，打开这个宏
+ 

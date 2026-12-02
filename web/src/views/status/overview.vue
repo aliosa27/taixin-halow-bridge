@@ -51,6 +51,7 @@
     const resp = await getSettings(pollData, dashboardStore.authToken);
     if (resp.state === RET.OK) {
       Object.assign(statusPoll, resp.settings);
+      updateEthRate();
     } else if (resp.state === RET.AUTH_FAIL) {
       popAuthFail.value = true;
       logoutIn3s();
@@ -122,12 +123,34 @@
   const wifiTraffic = computed(() => connStatDisplay.txKB >= 0
     ? 'TX ' + sizeFromKB(connStatDisplay.txKB) + ' · RX ' + sizeFromKB(connStatDisplay.rxKB) : '');
 
-  // Ethernet port (firmware extension eth_state): "link,speed,duplex,tx,rx,rx_err,rx_ovf", counts are frames
+  // Ethernet port (firmware extension eth_state): "link,speed,duplex,tx,rx,rx_err,rx_ovf[,tx_kib,rx_kib]".
+  // tx..rx_ovf are frames from the gmac driver; tx_kib/rx_kib are bytes / 1024 since boot (newer firmware),
+  // which cover all bridged traffic, unlike the per-peer WiFi counters.
   const eth = computed(() => {
     const f = (statusPoll.eth_state || '').split(',').map(Number);
     if (f.length < 7 || f.some(isNaN)) return null;
-    return { up: f[0] === 1, speed: f[1], full: f[2] === 1, tx: f[3], rx: f[4], err: f[5], ovf: f[6] };
+    return { up: f[0] === 1, speed: f[1], full: f[2] === 1, tx: f[3], rx: f[4], err: f[5], ovf: f[6],
+             txKB: f.length >= 9 ? f[7] : -1, rxKB: f.length >= 9 ? f[8] : -1 };
   });
+
+  // Average rate between two polls (10 s apart) from the byte counters. The KiB counters are uint32
+  // on the device, so a difference is taken modulo 2^32; a reboot (uptime restarts) just skips one sample.
+  let ethPrev: { at: number, tx: number, rx: number } | null = null;
+  const ethRate = ref<{ tx: number, rx: number } | null>(null);
+  function updateEthRate() {
+    const e = eth.value;
+    if (!e || e.txKB < 0) { ethPrev = null; ethRate.value = null; return; }
+    const now = performance.now();
+    if (ethPrev && now > ethPrev.at) {
+      const secs = (now - ethPrev.at) / 1000;
+      const d = (a: number, b: number) => (a - b + 4294967296) % 4294967296;
+      ethRate.value = { tx: d(e.txKB, ethPrev.tx) * 8192 / secs / 1e6, rx: d(e.rxKB, ethPrev.rx) * 8192 / secs / 1e6 };
+    }
+    ethPrev = { at: now, tx: e.txKB, rx: e.rxKB };
+  }
+  function mbps(v: number): string {
+    return (v < 10 ? v.toFixed(2) : v.toFixed(1)) + ' Mbps';
+  }
 
   // Frame counters run into the millions; keep them short so the row fits the card: 429634 -> 430k, 2058712 -> 2.06M
   function count(n: number): string {
@@ -181,6 +204,12 @@
           <dt>{{t('speed')}}</dt><dd>{{eth.speed}} Mbps {{eth.full ? t('full') : t('half')}}</dd>
         </template>
         <dt>{{t('frames')}}</dt><dd :title="'TX ' + eth.tx + ' · RX ' + eth.rx">TX {{count(eth.tx)}} · RX {{count(eth.rx)}}</dd>
+        <template v-if="eth.txKB >= 0">
+          <dt>{{t('data')}}</dt><dd :title="t('dataHint')">TX {{sizeFromKB(eth.txKB)}} · RX {{sizeFromKB(eth.rxKB)}}</dd>
+          <template v-if="ethRate">
+            <dt>{{t('rate')}}</dt><dd :title="t('rateHint')">TX {{mbps(ethRate.tx)}} · RX {{mbps(ethRate.rx)}}</dd>
+          </template>
+        </template>
         <dt>{{t('errors')}}</dt><dd>{{eth.err}} RX · {{eth.ovf}} {{t('overflow')}}</dd>
       </dl>
     </section>
@@ -265,6 +294,10 @@
       "full": "full duplex",
       "half": "half duplex",
       "frames": "Frames",
+      "data": "Data",
+      "dataHint": "Bytes through the Ethernet port since boot, bridged traffic included. TX leaves the port, RX comes in from the cable.",
+      "rate": "Rate",
+      "rateHint": "Average over the last 10 s refresh.",
       "errors": "Errors",
       "overflow": "overflow",
       "memory": "Memory",

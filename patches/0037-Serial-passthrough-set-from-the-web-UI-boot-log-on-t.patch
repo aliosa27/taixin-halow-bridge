@@ -1,7 +1,7 @@
 From 46382399c328707ab0fd435384d4efebfa4b07ac Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Tue, 1 Dec 2026 14:41:39 -0800
-Subject: [PATCH 37/39] Serial passthrough set from the web UI; boot log on the
+Subject: [PATCH 37/41] Serial passthrough set from the web UI; boot log on the
  Debug page
 
 SYS_APP_UART_P2P on, enabled and baud set on the Device page (webcfg),

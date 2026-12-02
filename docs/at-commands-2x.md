@@ -1,6 +1,6 @@
 # 2.x Firmware AT Commands Reference
 
-> Moved here from [taixin_tools](https://github.com/aliosa27/taixin_tools). This covers Taixin's stock 2.x firmware. This repo's firmware drops some commands (`AT+PING`, `AT+IPERF2`, the factory and RF-lab test commands) and adds others (`AT+SCAN?`, `AT+ROLE`); see [Changes from the vendor firmware](../README.md#changes-from-the-vendor-firmware).
+> Moved here from [taixin_tools](https://github.com/aliosa27/taixin_tools). This covers Taixin's stock 2.x firmware. This repo's firmware drops some commands (`AT+PING`, `AT+IPERF2`, the factory and RF-lab test commands, and most radio test-mode commands such as `AT+TX_PWR_SUPER` and `AT+LO_FREQ`; it keeps `AT+TXPOWER`, `AT+TX_MCS`, `AT+ACK_TO`, `AT+MAC_ADDR`, `AT+STA_INFO`, `AT+T_SENSOR`, `AT+TX_PKTS`, `AT+RX_PKTS`, `AT+TX_FAIL` and `AT+RX_ERR`) and adds others (`AT+SCAN?`, `AT+ROLE`); see [Changes from the vendor firmware](../README.md#changes-from-the-vendor-firmware).
 
 This document provides a reference for the AT commands supported by the 2.x firmware for NetAT mode.
 
