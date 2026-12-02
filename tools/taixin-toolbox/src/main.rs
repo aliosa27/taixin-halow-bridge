@@ -6,6 +6,7 @@ mod icon;
 mod pcap;
 mod proto;
 mod udpproto;
+mod update;
 mod work;
 
 use eframe::egui;
@@ -50,7 +51,7 @@ fn version_line() -> String {
     )
 }
 
-fn about_tab(ui: &mut egui::Ui) {
+fn about_tab(app: &mut App, ui: &mut egui::Ui) {
     egui::ScrollArea::vertical().show(ui, |ui| {
         ui.heading("About");
         ui.label("Where this tool comes from and how to report problems");
@@ -98,11 +99,42 @@ fn about_tab(ui: &mut egui::Ui) {
             }
         });
         card(ui, "Updates", &mut |ui| {
+            ui.horizontal(|ui| {
+                if ui.add_enabled(!app.checking, egui::Button::new("Check for updates")).clicked() {
+                    app.checking = true;
+                    app.spawn(|o| update::check(false, o));
+                }
+                if app.checking {
+                    ui.spinner();
+                }
+            });
+            match &app.release {
+                Some(Ok(r)) => {
+                    ui.label(format!("Latest release: {} ({})", r.tag, r.date));
+                    match &r.toolbox {
+                        Some(a) if r.toolbox_newer() => {
+                            ui.colored_label(ui.visuals().warn_fg_color, "A newer toolbox is out:");
+                            ui.hyperlink_to(&a.name, &a.url);
+                        }
+                        _ => {
+                            ui.colored_label(ok_color(ui), "This toolbox is up to date.");
+                        }
+                    }
+                    if !r.page.is_empty() {
+                        ui.hyperlink_to("Release notes", &r.page);
+                    }
+                }
+                Some(Err(e)) => {
+                    ui.colored_label(ui.visuals().error_fg_color, e);
+                }
+                None => {}
+            }
+            ui.add_space(2.0);
             link(ui, "Releases (firmware and this tool)", REPO, "/releases");
             ui.label(
                 egui::RichText::new(
-                    "Download the firmware .bin and install it on the Firmware (OTA) tab, or on the device's \
-                     Firmware page once it runs this firmware.",
+                    "Download latest on the Firmware (OTA) tab fetches the newest firmware .bin into your \
+                     Downloads folder; or install it from the device's Firmware page.",
                 )
                 .small()
                 .weak(),
@@ -169,7 +201,15 @@ struct App {
     confirm_reset: bool,
     flashing: Option<Arc<AtomicBool>>,
     progress: f32,
-    flash_result: Option<Result<(), String>>,
+    flash_result: Option<Result<String, String>>,
+    confirm_bulk: bool,
+    bulk_list: Vec<ScanReport>, // bulk update order: stations, then access points
+    bulk_sel: Vec<bool>,
+
+    // Updates (GitHub release)
+    checking: bool,
+    fetching: bool, // the check also downloads the firmware .bin
+    release: Option<Result<update::Release, String>>,
 
     // NETAT
     at_busy: bool,
@@ -214,6 +254,12 @@ impl App {
             flashing: None,
             progress: 0.0,
             flash_result: None,
+            confirm_bulk: false,
+            bulk_list: Vec::new(),
+            bulk_sel: Vec::new(),
+            checking: false,
+            fetching: false,
+            release: None,
             at_busy: false,
             at_found: Vec::new(),
             at_target: None,
@@ -294,6 +340,27 @@ impl App {
                     self.flash_result = Some(r);
                     self.flashing = None;
                 }
+                Msg::Release(r) => {
+                    match &r {
+                        Ok(r) => self.log.push(format!("Latest release: {} ({}).", r.tag, r.date)),
+                        Err(e) => self.log.push(format!("Update check failed: {e}")),
+                    }
+                    self.release = Some(r);
+                    self.checking = self.fetching;
+                }
+                Msg::FwDownloaded(r) => {
+                    self.checking = false;
+                    self.fetching = false;
+                    match r {
+                        Ok(p) => {
+                            self.log.push(format!("Saved {}.", p.display()));
+                            if self.flashing.is_none() {
+                                self.load_fw(p);
+                            }
+                        }
+                        Err(e) => self.log.push(format!("Firmware download failed: {e}")),
+                    }
+                }
                 Msg::AtFound(m, ip) => {
                     self.at_found.push((m, ip));
                     if self.at_found.len() == 1 {
@@ -373,6 +440,18 @@ impl App {
                     self.load_fw(p);
                 }
             }
+            if ui
+                .add_enabled(!flashing && !self.checking, egui::Button::new("Download latest"))
+                .on_hover_text("Fetch the firmware .bin of the newest release on GitHub into your Downloads folder")
+                .clicked()
+            {
+                self.checking = true;
+                self.fetching = true;
+                self.spawn(|o| update::check(true, o));
+            }
+            if self.fetching {
+                ui.spinner();
+            }
             match &self.fw_path {
                 Some(p) => ui.monospace(p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()),
                 None => ui.label("or drop a file on this window"),
@@ -442,6 +521,19 @@ impl App {
             }
         });
         ui.horizontal(|ui| {
+            let ready = !self.ota_found.is_empty() && self.fw_info.is_ok() && !flashing && !self.ota_busy;
+            if ui
+                .add_enabled(ready, egui::Button::new("Update all..."))
+                .on_hover_text("Flash every device found by Scan: stations first, then access points")
+                .clicked()
+            {
+                self.bulk_list = work::bulk_order(&self.ota_found);
+                let chip = self.fw_info.as_ref().map(|f| f.chipid).ok();
+                self.bulk_sel = self.bulk_list.iter().map(|r| Some(r.chipid) == chip).collect();
+                self.confirm_bulk = true;
+            }
+        });
+        ui.horizontal(|ui| {
             if ui.add_enabled(target.is_some() && !flashing, egui::Button::new("Reboot device")).clicked() {
                 let (dev, src, mac) = (self.dev().unwrap().name.clone(), self.src, target.as_ref().unwrap().mac);
                 self.spawn(move |o| work::reboot(dev, src, mac, 0, o));
@@ -455,8 +547,8 @@ impl App {
             ui.add(egui::ProgressBar::new(self.progress).show_percentage());
         }
         match &self.flash_result {
-            Some(Ok(())) => {
-                ui.colored_label(ok_color(ui), "Firmware written and verified.");
+            Some(Ok(m)) => {
+                ui.colored_label(ok_color(ui), m);
             }
             Some(Err(e)) => {
                 ui.colored_label(ui.visuals().error_fg_color, e);
@@ -508,6 +600,10 @@ impl App {
             }
         }
 
+        if self.confirm_bulk {
+            self.bulk_window(ui);
+        }
+
         if self.confirm_reset {
             let mut open = true;
             egui::Window::new("Reset settings?")
@@ -537,6 +633,72 @@ impl App {
             if !open {
                 self.confirm_reset = false;
             }
+        }
+    }
+
+    fn bulk_window(&mut self, ui: &mut egui::Ui) {
+        let mut open = true;
+        let Ok(f) = self.fw_info.clone() else {
+            self.confirm_bulk = false;
+            return;
+        };
+        egui::Window::new("Update all devices?")
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .open(&mut open)
+            .show(ui.ctx(), |ui| {
+                ui.label(format!("New firmware: {}", f.version_str()));
+                ui.add_space(4.0);
+                egui::Grid::new("bulk").striped(true).num_columns(4).spacing([16.0, 4.0]).show(ui, |ui| {
+                    for (i, r) in self.bulk_list.iter().enumerate() {
+                        let fits = r.chipid == f.chipid;
+                        ui.add_enabled(fits, egui::Checkbox::new(&mut self.bulk_sel[i], format!("{}.", i + 1)));
+                        ui.monospace(mac_str(&r.mac));
+                        ui.label(r.mode_str());
+                        if fits {
+                            ui.label(r.version_str());
+                        } else {
+                            ui.colored_label(ui.visuals().error_fg_color, format!("chip 0x{:04x}, skipped", r.chipid));
+                        }
+                        ui.end_row();
+                    }
+                });
+                ui.add_space(4.0);
+                ui.label("Every device is written first, stations then access points; nothing reboots until all");
+                ui.label("are written and verified. Then they reboot in the same order, access points last.");
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    "Run it from the access point's side: with this PC cabled to a station, devices reached through it are cut off when it reboots.",
+                );
+                if self.bulk_list.iter().any(|r| (r.version >> 24) != (f.sdk_version >> 24)) {
+                    ui.colored_label(
+                        ui.visuals().warn_fg_color,
+                        "A device is on another major version; settings are kept. Flash it on its own with Reset settings instead.",
+                    );
+                }
+                let n = self.bulk_sel.iter().filter(|s| **s).count();
+                ui.horizontal(|ui| {
+                    if ui.add_enabled(n > 0, egui::Button::new(format!("Update {n} device(s)"))).clicked() {
+                        if let Some(data) = self.fw_data.clone() {
+                            let targets: Vec<ScanReport> =
+                                self.bulk_list.iter().zip(&self.bulk_sel).filter(|(_, s)| **s).map(|(r, _)| r.clone()).collect();
+                            let cancel = Arc::new(AtomicBool::new(false));
+                            self.flashing = Some(cancel.clone());
+                            self.progress = 0.0;
+                            self.flash_result = None;
+                            let (dev, src) = (self.dev().unwrap().name.clone(), self.src);
+                            self.spawn(move |o| work::flash_all(dev, src, targets, data, cancel, o));
+                        }
+                        self.confirm_bulk = false;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        self.confirm_bulk = false;
+                    }
+                });
+            });
+        if !open {
+            self.confirm_bulk = false;
         }
     }
 
@@ -764,7 +926,7 @@ impl eframe::App for App {
             Tab::Firmware => self.firmware_tab(ui),
             Tab::Netat => self.netat_tab(ui),
             Tab::Netlog => self.netlog_tab(ui),
-            Tab::About => about_tab(ui),
+            Tab::About => about_tab(self, ui),
         });
 
         if self.nl_popout {
@@ -794,6 +956,19 @@ fn cli(args: &[String]) -> bool {
     let cmd = args.first().map(String::as_str);
     if cmd == Some("--version") {
         println!("{}", version_line());
+        return true;
+    }
+    if cmd == Some("--latest") {
+        match update::latest() {
+            Ok(r) => {
+                println!("{} ({})  {}", r.tag, r.date, r.page);
+                for a in r.firmware.iter().chain(&r.toolbox) {
+                    println!("  {}  {} bytes  {}", a.name, a.size, a.url);
+                }
+                println!("  newer toolbox: {}", if r.toolbox_newer() { "yes" } else { "no" });
+            }
+            Err(e) => eprintln!("{e}"),
+        }
         return true;
     }
     if !matches!(cmd, Some("--list" | "--scan" | "--netat-scan" | "--netat")) {

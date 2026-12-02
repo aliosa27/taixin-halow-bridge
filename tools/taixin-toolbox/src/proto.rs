@@ -107,6 +107,14 @@ impl ScanReport {
             n => format!("mode {n}"),
         }
     }
+
+    pub fn is_station(&self) -> bool {
+        matches!(self.mode, 1 | 2)
+    }
+
+    pub fn is_ap(&self) -> bool {
+        matches!(self.mode, 3 | 4)
+    }
 }
 
 fn be16(b: &[u8], o: usize) -> u16 {
@@ -172,6 +180,16 @@ mod tests {
         assert_eq!(r.version_str(), "v2.4.1.3-43933 app-1");
         assert_eq!(r.mode_str(), "WNB Access Point");
         assert_eq!(r.chipid, 0x4002);
+    }
+
+    #[test]
+    fn bulk_order_stations_first() {
+        let d = |n: u8, mode: u8| ScanReport { mac: [0, 0, 0, 0, 0, n], version: 0, chipid: 0x4002, mode, svn: 0, app: 0 };
+        let order: Vec<u8> = crate::work::bulk_order(&[d(1, 4), d(2, 2), d(3, 9), d(4, 3), d(5, 1), d(6, 2)])
+            .iter()
+            .map(|r| r.mac[5])
+            .collect();
+        assert_eq!(order, [2, 5, 6, 3, 1, 4]);
     }
 
     #[test]

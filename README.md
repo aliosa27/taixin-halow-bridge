@@ -40,7 +40,9 @@ Your saved WiFi, radio and IP settings are kept when you upgrade from stock v2.4
 3. Choose the `.bin` (the tool checks its header and chip ID), keep **Reboot when finished** ticked, and press **Flash**.
 4. When moving between major versions (for example stock v1.6.x to this v2.x firmware), also tick **Reset settings** so the device starts from defaults; the tool suggests it when the versions differ.
 
-The same tab has **Reset settings and reboot** to recover a device whose settings leave it unreachable.
+The same tab has **Reset settings and reboot** to recover a device whose settings leave it unreachable, **Download latest** to fetch the newest release's `.bin`, and **Update all** to flash every device found (stations first, then access points; nothing reboots until all are written).
+
+![Taixin toolbox, Firmware (OTA) tab](docs/screenshots/toolbox-firmware.png)
 
 ### First install: Taixin's OTA program
 

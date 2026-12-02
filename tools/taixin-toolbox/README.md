@@ -3,11 +3,19 @@
 A desktop tool for Taixin TXW8301 HaLow bridges, part of [taixin-halow-bridge](https://github.com/aliosa27/taixin-halow-bridge). It talks to devices on the Ethernet side, so the PC needs a wired connection to the bridge network but no IP address on the device's subnet.
 
 - **Firmware (OTA):** find bridges (including far-end devices across the HaLow link), check a firmware `.bin`, flash it, reboot. "Reset settings" reboots with factory defaults, for moving between major versions (for example v1.6.x to v2.x) or recovering a device with broken settings.
+  - **Download latest** fetches the firmware `.bin` from the newest GitHub release into your Downloads folder and loads it.
+  - **Update all** flashes every device found by Scan: stations first, then access points. All images are written and verified before anything reboots, so a failure leaves every device on its current firmware. Then the devices reboot in the same order, access points last. Run it with the PC cabled to the access point's side; a station that reboots cuts off whatever is reached through it.
 - **NETAT console:** the vendor's AT-command console over UDP broadcast. The command line stays at the bottom of the window while replies scroll above it.
 - **NETLOG:** the vendor's live log stream, with save to file. **Pop out** opens it in its own window, so you can watch the log while sending commands in the NETAT console; close that window (or press **Dock**) to put it back.
-- **About:** version and build, source links, where to report issues.
+- **About:** version and build, source links, where to report issues. **Check for updates** shows the newest release and, if a newer toolbox is out, a link to its download.
 
 NETAT and NETLOG only answer on stock Taixin firmware; this project's firmware has them off (use the web UI's Debug page instead).
+
+![Firmware (OTA) tab: scan results, latest release downloaded](../../docs/screenshots/toolbox-firmware.png)
+
+![NETAT console tab](../../docs/screenshots/toolbox-netat.png)
+
+![NETLOG tab](../../docs/screenshots/toolbox-netlog.png)
 
 ## Download
 
@@ -31,6 +39,7 @@ The window follows the operating system's light or dark setting. The **Light / D
 
 ```sh
 taixin-toolbox --version
+taixin-toolbox --latest                     # newest release and its downloads
 taixin-toolbox --list                       # capture adapters
 taixin-toolbox --scan <n>                   # OTA scan on adapter n
 taixin-toolbox --netat-scan <n>

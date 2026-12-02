@@ -14,7 +14,9 @@ pub enum Msg {
     OtaFound(ScanReport),
     OtaScanDone,
     Progress(f32),
-    FlashDone(Result<(), String>),
+    FlashDone(Result<String, String>),
+    Release(Result<crate::update::Release, String>),
+    FwDownloaded(Result<std::path::PathBuf, String>),
     AtFound(Mac, [u8; 4]),
     AtScanDone,
     AtText(String),
@@ -145,11 +147,67 @@ impl From<String> for FlashErr {
 /// `reboot`: REBOOT flags to send afterwards, or None to leave the device running.
 pub fn flash(dev: String, src: Mac, target: ScanReport, image: Vec<u8>, reboot: Option<u32>, cancel: Arc<AtomicBool>, out: Out) {
     let r = flash_inner(&dev, src, &target, &image, reboot, &cancel, &out);
-    out.send(Msg::FlashDone(r));
+    out.send(Msg::FlashDone(r.map(|()| "Firmware written and verified.".into())));
 }
 
 fn flash_inner(dev: &str, src: Mac, t: &ScanReport, image: &[u8], reboot: Option<u32>, cancel: &AtomicBool, out: &Out) -> Result<(), String> {
     let cap = Capture::open(dev, &ota_filter(), READ_TIMEOUT)?;
+    write_image(&cap, src, t, image, (0.0, 1.0), cancel, out)?;
+    if let Some(flags) = reboot {
+        // The old firmware is still running and handles this, so with LOADDEF it is the
+        // old firmware that clears the settings; the new one then boots on defaults.
+        send_reboot(&cap, src, &t.mac, flags)?;
+        out.log(reboot_msg(flags, "Scan again in about 10 s to see the new version."));
+    }
+    Ok(())
+}
+
+fn send_reboot(cap: &Capture, src: Mac, mac: &Mac, flags: u32) -> Result<(), String> {
+    for _ in 0..3 {
+        cap.send(&proto::reboot(mac, &src, flags))?;
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    Ok(())
+}
+
+/// Stations first, then anything else, then access points. The access point carries the
+/// HaLow link to its stations, so it is the last to be written and rebooted.
+pub fn bulk_order(devs: &[ScanReport]) -> Vec<ScanReport> {
+    let rank = |r: &ScanReport| if r.is_station() { 0 } else if r.is_ap() { 2 } else { 1 };
+    let mut v = devs.to_vec();
+    v.sort_by_key(rank); // stable: scan order within each group
+    v
+}
+
+/// Bulk update: writes the image to every target in order, and only when all are written and
+/// verified reboots them in the same order (stations, then access points), so a failure
+/// leaves every device running its current firmware.
+pub fn flash_all(dev: String, src: Mac, targets: Vec<ScanReport>, image: Vec<u8>, cancel: Arc<AtomicBool>, out: Out) {
+    let r = flash_all_inner(&dev, src, &targets, &image, &cancel, &out);
+    out.send(Msg::FlashDone(r));
+}
+
+fn flash_all_inner(dev: &str, src: Mac, ts: &[ScanReport], image: &[u8], cancel: &AtomicBool, out: &Out) -> Result<String, String> {
+    let cap = Capture::open(dev, &ota_filter(), READ_TIMEOUT)?;
+    let n = ts.len();
+    for (i, t) in ts.iter().enumerate() {
+        out.log(format!("Device {} of {n}: {} ({})", i + 1, proto::mac_str(&t.mac), t.mode_str()));
+        let span = 1.0 / n as f32;
+        write_image(&cap, src, t, image, (i as f32 * span, span), cancel, out).map_err(|e| {
+            format!("{}: {e}. No device was rebooted; all keep running their current firmware.", proto::mac_str(&t.mac))
+        })?;
+    }
+    out.log(format!("All {n} written and verified. Rebooting stations first, then access points."));
+    for t in ts {
+        send_reboot(&cap, src, &t.mac, 0)?;
+        out.log(format!("Reboot sent to {} ({}).", proto::mac_str(&t.mac), t.mode_str()));
+        std::thread::sleep(Duration::from_millis(700));
+    }
+    Ok(format!("{n} device(s) updated and rebooted. Scan again in about 20 s to see the new versions."))
+}
+
+/// Whole-image transfer with restarts. `prog`: (base, span) of the progress bar for this image.
+fn write_image(cap: &Capture, src: Mac, t: &ScanReport, image: &[u8], prog: (f32, f32), cancel: &AtomicBool, out: &Out) -> Result<(), String> {
     let started = Instant::now();
     let mut attempt = 1;
     let retries = loop {
@@ -158,12 +216,12 @@ fn flash_inner(dev: &str, src: Mac, t: &ScanReport, image: &[u8], reboot: Option
             image.len(),
             proto::mac_str(&t.mac)
         ));
-        match send_image(&cap, src, t, image, cancel, out) {
+        match send_image(cap, src, t, image, prog, cancel, out) {
             Ok(r) => break r,
             Err(FlashErr::Fatal(e)) => return Err(e),
             Err(FlashErr::Retry(e)) if attempt < ATTEMPTS => {
                 out.log(format!("{e}; restarting from the beginning in {} s.", ATTEMPT_PAUSE.as_secs()));
-                out.send(Msg::Progress(0.0));
+                out.send(Msg::Progress(prog.0));
                 let until = Instant::now() + ATTEMPT_PAUSE;
                 while Instant::now() < until {
                     if cancel.load(Ordering::Relaxed) {
@@ -182,15 +240,6 @@ fn flash_inner(dev: &str, src: Mac, t: &ScanReport, image: &[u8], reboot: Option
         started.elapsed().as_secs_f32(),
         retries
     ));
-    if let Some(flags) = reboot {
-        // The old firmware is still running and handles this, so with LOADDEF it is the
-        // old firmware that clears the settings; the new one then boots on defaults.
-        for _ in 0..3 {
-            cap.send(&proto::reboot(&t.mac, &src, flags))?;
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        out.log(reboot_msg(flags, "Scan again in about 10 s to see the new version."));
-    }
     Ok(())
 }
 
@@ -199,7 +248,7 @@ fn cancelled(off: u32) -> String {
 }
 
 /// One pass over the image. Returns the number of chunk re-sends.
-fn send_image(cap: &Capture, src: Mac, t: &ScanReport, image: &[u8], cancel: &AtomicBool, out: &Out) -> Result<u32, FlashErr> {
+fn send_image(cap: &Capture, src: Mac, t: &ScanReport, image: &[u8], prog: (f32, f32), cancel: &AtomicBool, out: &Out) -> Result<u32, FlashErr> {
     let total = image.len() as u32;
     let mut retries = 0u32;
 
@@ -247,7 +296,7 @@ fn send_image(cap: &Capture, src: Mac, t: &ScanReport, image: &[u8], cancel: &At
             Some(d) if d > SLOW_REPLY => std::thread::sleep(SLOW_PAUSE),
             Some(_) => {}
         }
-        out.send(Msg::Progress((off as usize + chunk.len()) as f32 / total as f32));
+        out.send(Msg::Progress(prog.0 + prog.1 * (off as usize + chunk.len()) as f32 / total as f32));
     }
     Ok(retries)
 }
