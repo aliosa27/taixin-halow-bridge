@@ -1,7 +1,7 @@
 From f620ee94498360443dcb0ded40ea28270ee3fdc9 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Wed, 18 Nov 2026 08:26:45 -0800
-Subject: [PATCH 01/41] Web admin UI served by the firmware (webui.c)
+Subject: [PATCH 01/42] Web admin UI served by the firmware (webui.c)
 
 Embeds a modified hgic-wnb-web build (project/webui_page.h) and implements
 its protocol on top of sys_cfgs. Web password lives in its own syscfg

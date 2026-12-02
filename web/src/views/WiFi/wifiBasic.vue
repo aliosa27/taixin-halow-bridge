@@ -308,7 +308,7 @@
       return;
     }
     pairActive.value = true;
-    pairMsg.value = t('pairRunning');
+    pairMsg.value = t(isAPSide.value ? 'pairRunning' : 'pairRunningSta');
     pairEnd = Date.now() + PAIR_LIMIT_MS;
     pairTimer = window.setTimeout(pairPoll, 2000);
   }
@@ -489,10 +489,11 @@
       "pskHelp": "8–32 characters, or the raw key as 64 hex digits. A key set by AT+PSK or by pairing is shown as hex.",
       "hideSSID": "Hide SSID",
       "pairing": "Pairing",
-      "pairIntro": "Same as holding the pair button: start pairing here and on the other device. A station takes the access point's SSID and key. Stops after 60 seconds.",
+      "pairIntro": "Same as holding the pair button. Start it on the access point first, then on the station, here or with its pair button; started the other way round, pairing fails. The station takes the access point's SSID and key. Stops after 60 seconds.",
       "pairStart": "Start pairing",
       "pairStop": "Stop pairing",
-      "pairRunning": "Pairing… start pairing on the other device now.",
+      "pairRunning": "Pairing… now start pairing on the station, here or with its pair button.",
+      "pairRunningSta": "Pairing… the access point must already be pairing.",
       "pairOk": "Paired. Settings below were reloaded.",
       "pairNone": "Pairing ended without a peer.",
       "pairStopped": "Pairing stopped.",

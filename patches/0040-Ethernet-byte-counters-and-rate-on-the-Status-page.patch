@@ -1,7 +1,7 @@
 From 891ac73f2dbac21c390ea9323a25aa30e631c1cb Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Wed, 2 Dec 2026 06:56:55 -0800
-Subject: [PATCH 40/41] Ethernet byte counters and rate on the Status page
+Subject: [PATCH 40/42] Ethernet byte counters and rate on the Status page
 
 The gmac driver counts frames only, and the per-peer WiFi byte counters
 miss bridged traffic. Count bytes in hal/netdev.c for HG_GMAC_DEVID:

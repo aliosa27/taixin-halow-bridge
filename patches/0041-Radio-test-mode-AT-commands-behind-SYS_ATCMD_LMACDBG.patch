@@ -1,7 +1,7 @@
 From 7cda7e9bcfc90abced6620121b205db1833c6c7f Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Wed, 2 Dec 2026 06:56:55 -0800
-Subject: [PATCH 41/41] Radio test-mode AT commands behind SYS_ATCMD_LMACDBG;
+Subject: [PATCH 41/42] Radio test-mode AT commands behind SYS_ATCMD_LMACDBG;
  system heap 74 KB
 
 Each entry in the AT table kept its liblmac handler linked. With the

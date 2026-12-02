@@ -114,7 +114,7 @@ Stock Taixin firmware runs two UDP broadcast services for Taixin's PC tools: **N
 - **Operating mode:** standard 802.11ah access point/station, or Taixin's WNB bridge protocol. A link needs one access point and one station of the same type. For now, the standard modes only link Taixin devices on 2.x firmware; the WNB modes also connect to devices on legacy 1.6x firmware.
 - **Role pin:** by default the role pin (PA_8) picks the access point or station side at power-up, and the page only changes the protocol type. For boards where the pin is missing or not wired, the **Role pin** setting can ignore it (the side you pick here is used) or use it only when something drives it (Auto). The page shows what the pin read at power-up. Changing it reboots.
 - **Security:** open or WPA-PSK (plus WPA3-SAE/OWE when the firmware supports them), with a passphrase or a raw 64-hex-digit PSK.
-- **Pairing:** the same as holding the pair button. Start it here and on the other device; the station takes the access point's SSID and key. It stops after 60 seconds.
+- **Pairing:** the same as holding the pair button. Start it on the **access point first**, then on the station, from its web page or with its physical pair button. Started the other way round (station first), pairing fails. The station takes the access point's SSID and key. Pairing stops after 60 seconds.
 
 ![WiFi page, role pin ignored](docs/screenshots/wifi-role-pin.png)
 

@@ -1,7 +1,7 @@
 From 5951138ee90f7b289c79798c1e66591addf7091f Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Fri, 20 Nov 2026 15:39:12 -0800
-Subject: [PATCH 18/41] Web UI: host name preview, mode compatibility note,
+Subject: [PATCH 18/42] Web UI: host name preview, mode compatibility note,
  releases link on About
 
 ---

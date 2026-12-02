@@ -1,7 +1,7 @@
 From 5cfdaff3a8abfd17d544c029c85623e3ddacac15 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Tue, 1 Dec 2026 16:58:10 -0800
-Subject: [PATCH 39/41] Web AT console: allocate the reply buffer per command
+Subject: [PATCH 39/42] Web AT console: allocate the reply buffer per command
  and free it after the reply
 
 The 2 KB buffer was kept for the life of the device in case the AT task
