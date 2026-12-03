@@ -3,10 +3,36 @@ import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import svgLoader from 'vite-svg-loader';
 import { viteSingleFile } from 'vite-plugin-singlefile';
-import viteCompression from 'vite-plugin-compression';
+import { gzipAsync } from '@gfx/zopfli';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const wnbLink = 'http://192.168.123.1';
 const src = (p: string) => fileURLToPath(new URL('./src/' + p, import.meta.url));
+
+/*
+ * Writes dist/index.html.gz for gen_webui_page.ps1 with Zopfli: ordinary gzip, about
+ * 4% smaller than zlib level 9 (57.7 KB against 60.1 KB in 2026-12), which is SRAM
+ * given back to the packet-buffer pool. Brotli would save more but browsers only accept
+ * it over HTTPS, and the device serves plain HTTP. More than 15 iterations gains bytes,
+ * not KB.
+ */
+function zopfliGzip(): Plugin {
+  let outDir = 'dist';
+  return {
+    name: 'zopfli-gzip',
+    apply: 'build',
+    configResolved(c) {
+      outDir = c.build.outDir;
+    },
+    async closeBundle() {
+      const html = join(outDir, 'index.html');
+      const gz = await gzipAsync(readFileSync(html), { numiterations: 15 });
+      writeFileSync(html + '.gz', gz);
+      console.log(`index.html.gz: ${gz.length} bytes (zopfli)`);
+    },
+  };
+}
 
 /*
  * The UI ships inside the WNB firmware image (which is copied to SRAM), so
@@ -58,7 +84,7 @@ export default defineConfig({
     i18nBlocksEnglishOnly(),
     svgLoader(),
     viteSingleFile(),
-    viteCompression(),
+    zopfliGzip(),
     ],
   define: {
     // All components use <script setup>; drop the Options API from the bundle.

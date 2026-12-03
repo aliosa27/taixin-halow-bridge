@@ -1,7 +1,7 @@
 From 5c653b78fb0fd232a6596a8541ed6b9153e62a69 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Wed, 2 Dec 2026 18:29:28 -0800
-Subject: [PATCH 43/43] Status: Ethernet counters labelled Down/Up from the
+Subject: [PATCH 43/44] Status: Ethernet counters labelled Down/Up from the
  cable side
 
 ---

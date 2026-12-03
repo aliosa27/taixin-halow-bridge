@@ -1,7 +1,7 @@
 From 9259c6d63639cb9c8d06b9358ca098a3e2612e4c Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Fri, 20 Nov 2026 10:03:07 -0800
-Subject: [PATCH 14/43] DHCP host name (option 12) via the lwIP append hook;
+Subject: [PATCH 14/44] DHCP host name (option 12) via the lwIP append hook;
  shown on Status
 
 ---

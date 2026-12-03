@@ -203,7 +203,7 @@
         <template v-if="eth.up">
           <dt>{{t('speed')}}</dt><dd>{{eth.speed}} Mbps {{eth.full ? t('full') : t('half')}}</dd>
         </template>
-        <!-- Down/Up as seen from the cable side: Down = sent out of the port (device TX). -->
+        <!-- RX/TX as seen from the cable side: RX = sent out of the port (device TX). -->
         <dt>{{t('frames')}}</dt><dd :title="t('down') + ' ' + eth.tx + ' · ' + t('up') + ' ' + eth.rx + '\n' + t('dirHint')">{{t('down')}} {{count(eth.tx)}} · {{t('up')}} {{count(eth.rx)}}</dd>
         <template v-if="eth.txKB >= 0">
           <dt>{{t('data')}}</dt><dd :title="t('dataHint') + '\n' + t('dirHint')">{{t('down')}} {{sizeFromKB(eth.txKB)}} · {{t('up')}} {{sizeFromKB(eth.rxKB)}}</dd>
@@ -299,9 +299,9 @@
       "dataHint": "Bytes through the Ethernet port since boot, bridged traffic included.",
       "rate": "Rate",
       "rateHint": "Average over the last 10 s refresh.",
-      "down": "Down",
-      "up": "Up",
-      "dirHint": "As seen from the devices on the cable: Down is what they receive (sent out of this port), Up is what they send.",
+      "down": "RX",
+      "up": "TX",
+      "dirHint": "As seen from the devices on the cable: RX is what they receive (sent out of this port), TX is what they send.",
       "errors": "Errors",
       "overflow": "overflow",
       "memory": "Memory",
