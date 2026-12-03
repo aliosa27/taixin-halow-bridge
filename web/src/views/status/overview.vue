@@ -203,11 +203,12 @@
         <template v-if="eth.up">
           <dt>{{t('speed')}}</dt><dd>{{eth.speed}} Mbps {{eth.full ? t('full') : t('half')}}</dd>
         </template>
-        <dt>{{t('frames')}}</dt><dd :title="'TX ' + eth.tx + ' · RX ' + eth.rx">TX {{count(eth.tx)}} · RX {{count(eth.rx)}}</dd>
+        <!-- Down/Up as seen from the cable side: Down = sent out of the port (device TX). -->
+        <dt>{{t('frames')}}</dt><dd :title="t('down') + ' ' + eth.tx + ' · ' + t('up') + ' ' + eth.rx + '\n' + t('dirHint')">{{t('down')}} {{count(eth.tx)}} · {{t('up')}} {{count(eth.rx)}}</dd>
         <template v-if="eth.txKB >= 0">
-          <dt>{{t('data')}}</dt><dd :title="t('dataHint')">TX {{sizeFromKB(eth.txKB)}} · RX {{sizeFromKB(eth.rxKB)}}</dd>
+          <dt>{{t('data')}}</dt><dd :title="t('dataHint') + '\n' + t('dirHint')">{{t('down')}} {{sizeFromKB(eth.txKB)}} · {{t('up')}} {{sizeFromKB(eth.rxKB)}}</dd>
           <template v-if="ethRate">
-            <dt>{{t('rate')}}</dt><dd :title="t('rateHint')">TX {{mbps(ethRate.tx)}} · RX {{mbps(ethRate.rx)}}</dd>
+            <dt>{{t('rate')}}</dt><dd :title="t('rateHint') + '\n' + t('dirHint')">{{t('down')}} {{mbps(ethRate.tx)}} · {{t('up')}} {{mbps(ethRate.rx)}}</dd>
           </template>
         </template>
         <dt>{{t('errors')}}</dt><dd>{{eth.err}} RX · {{eth.ovf}} {{t('overflow')}}</dd>
@@ -295,9 +296,12 @@
       "half": "half duplex",
       "frames": "Frames",
       "data": "Data",
-      "dataHint": "Bytes through the Ethernet port since boot, bridged traffic included. TX leaves the port, RX comes in from the cable.",
+      "dataHint": "Bytes through the Ethernet port since boot, bridged traffic included.",
       "rate": "Rate",
       "rateHint": "Average over the last 10 s refresh.",
+      "down": "Down",
+      "up": "Up",
+      "dirHint": "As seen from the devices on the cable: Down is what they receive (sent out of this port), Up is what they send.",
       "errors": "Errors",
       "overflow": "overflow",
       "memory": "Memory",

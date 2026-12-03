@@ -1,7 +1,7 @@
 From 53a7fdc4c0047b477347195cff5cd20c3f9f1593 Mon Sep 17 00:00:00 2001
 From: aliosa27 <aliosa27@aliosa27.me>
 Date: Fri, 20 Nov 2026 15:27:31 -0800
-Subject: [PATCH 17/42] Free flash in the OTA slot on Status (fw_size, fw_max)
+Subject: [PATCH 17/43] Free flash in the OTA slot on Status (fw_size, fw_max)
 
 ---
  NOTES.md             |    2 +-
